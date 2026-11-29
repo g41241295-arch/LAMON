@@ -295,4 +295,20 @@ class PaymentService {
       );
     }
   }
+
+  /// Membuka URL eksternal langsung di aplikasi browser HP (Google Chrome / Safari)
+  Future<bool> openExternalUrl(String url) async {
+    final uri = Uri.tryParse(url);
+    if (uri == null) return false;
+
+    try {
+      return await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
+    } catch (e) {
+      debugPrint('[PaymentService] Gagal membuka URL eksternal: $e');
+      return false;
+    }
+  }
 }

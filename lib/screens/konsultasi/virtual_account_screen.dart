@@ -330,6 +330,21 @@ class _VirtualAccountScreenState extends State<VirtualAccountScreen>
               ),
             ),
           ),
+          TextButton.icon(
+            onPressed: () {
+              Navigator.pop(ctx);
+              PaymentService.instance.openExternalUrl('https://simulator.sandbox.midtrans.com/');
+            },
+            icon: const Icon(Icons.science_outlined, size: 16, color: Color(0xFF1976D2)),
+            label: Text(
+              'Buka Simulator',
+              style: GoogleFonts.poppins(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: const Color(0xFF1976D2),
+              ),
+            ),
+          ),
           ElevatedButton(
             onPressed: () {
               Navigator.pop(ctx);
@@ -737,7 +752,7 @@ class _VirtualAccountScreenState extends State<VirtualAccountScreen>
           const SizedBox(height: 16),
 
           // Tombol Aksi Buka Halaman Bayar jika masih pending
-          if (!c.isPaid && !_isExpired && !c.isExpired && !c.isPaymentFailed)
+          if (!c.isPaid && !_isExpired && !c.isExpired && !c.isPaymentFailed) ...[
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
@@ -770,6 +785,30 @@ class _VirtualAccountScreenState extends State<VirtualAccountScreen>
                 ),
               ),
             ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: TextButton.icon(
+                onPressed: () {
+                  PaymentService.instance.openExternalUrl('https://simulator.sandbox.midtrans.com/');
+                },
+                icon: const Icon(Icons.science_outlined, size: 16, color: Colors.white70),
+                label: Text(
+                  'Buka Web Simulator Midtrans di Browser HP',
+                  style: GoogleFonts.poppins(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: Colors.white.withValues(alpha: 0.95),
+                    decoration: TextDecoration.underline,
+                    decorationColor: Colors.white70,
+                  ),
+                ),
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -950,14 +989,14 @@ class _VirtualAccountScreenState extends State<VirtualAccountScreen>
           ),
           const SizedBox(height: 10),
           Text(
-            'Sistem ini berjalan di Midtrans Sandbox (lingkungan testing). Anda TIDAK PERLU mentransfer uang sungguhan dari m-Banking asli Anda.',
+            '⚠️ Mengapa di halaman Midtrans tidak ada link simulator? Karena Midtrans sengaja mendesain tutorialnya persis seperti pembayaran nyata (mengarahkan ke ATM/m-Banking).\n\nNamun ini adalah Sandbox (simulasi). Anda TIDAK PERLU mentransfer uang sungguhan! Gunakan tombol di bawah ini untuk membuka Simulator Resmi di browser HP Anda.',
             style: GoogleFonts.poppins(
               fontSize: 12,
               color: ConsultationTheme.secondaryText,
               height: 1.45,
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
@@ -969,7 +1008,7 @@ class _VirtualAccountScreenState extends State<VirtualAccountScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Cara bayar simulasi gratis & aman:',
+                  'Cara bayar simulasi di HP:',
                   style: GoogleFonts.poppins(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w700,
@@ -978,11 +1017,11 @@ class _VirtualAccountScreenState extends State<VirtualAccountScreen>
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  '1. Tekan tombol "Buka Midtrans" & pilih Bank Transfer atau GoPay.\n'
-                  '2. Salin nomor Virtual Account yang muncul di layar Midtrans.\n'
-                  '3. Buka Website Simulator Resmi Midtrans (tombol di bawah).\n'
-                  '4. Tempel nomor VA lalu klik Inquire & Pay (Otomatis Lunas!).\n'
-                  '5. Kembali ke LAMON lalu klik tombol "Pembayaran Selesai".',
+                  '1. Klik "Buka Midtrans" & pilih Bank (misal BCA / BRI / Mandiri).\n'
+                  '2. Salin nomor Virtual Account yang muncul.\n'
+                  '3. Tekan tombol biru di bawah untuk membuka Simulator di browser HP (Chrome).\n'
+                  '4. Tempel nomor VA di website simulator lalu klik Inquire & Pay (Otomatis Lunas!).\n'
+                  '5. Kembali ke LAMON lalu klik "Pembayaran Selesai".',
                   style: GoogleFonts.poppins(
                     fontSize: 11.5,
                     color: ConsultationTheme.primary,
@@ -995,25 +1034,38 @@ class _VirtualAccountScreenState extends State<VirtualAccountScreen>
           const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
-            child: OutlinedButton.icon(
+            child: ElevatedButton.icon(
               onPressed: () {
-                PaymentService.instance.openSnapPaymentUrl('https://simulator.sandbox.midtrans.com/');
+                PaymentService.instance.openExternalUrl('https://simulator.sandbox.midtrans.com/');
               },
-              icon: const Icon(Icons.open_in_browser_rounded, size: 16),
+              icon: const Icon(Icons.open_in_browser_rounded, size: 16, color: Colors.white),
               label: Text(
-                'Buka Web Simulator Midtrans',
+                'Buka Web Simulator di Browser HP (Chrome)',
                 style: GoogleFonts.poppins(
                   fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
                 ),
               ),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFF1976D2),
-                side: const BorderSide(color: Color(0xFF90CAF9), width: 1.2),
-                padding: const EdgeInsets.symmetric(vertical: 10),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF1976D2),
+                foregroundColor: Colors.white,
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(vertical: 12),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
                 ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Center(
+            child: Text(
+              'Alamat URL: https://simulator.sandbox.midtrans.com/',
+              style: GoogleFonts.poppins(
+                fontSize: 11,
+                color: const Color(0xFF1976D2),
+                fontWeight: FontWeight.w500,
               ),
             ),
           ),
