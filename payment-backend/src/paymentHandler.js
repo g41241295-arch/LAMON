@@ -149,6 +149,33 @@ async function handleCreateTransaction(req, res) {
   ).trim();
   const finishUrl = `${publicBase.replace(/\/$/, '')}/payment-finish`;
 
+  // Metode pembayaran yang dipilih dari aplikasi (bca, bri, mandiri, bsi, jatim, dll.)
+  const selectedMethod = (consultData.paymentMethod || '').toLowerCase();
+  let enabledPayments = [
+    'bca_va',
+    'bri_va',
+    'bni_va',
+    'echannel',
+    'permata_va',
+    'other_va',
+    'bank_transfer',
+    'gopay',
+    'qris',
+    'shopeepay',
+  ];
+
+  if (selectedMethod === 'bca') {
+    enabledPayments = ['bca_va', 'bank_transfer', 'gopay', 'qris', 'other_va'];
+  } else if (selectedMethod === 'bri') {
+    enabledPayments = ['bri_va', 'bank_transfer', 'gopay', 'qris', 'other_va'];
+  } else if (selectedMethod === 'mandiri') {
+    enabledPayments = ['echannel', 'bank_transfer', 'gopay', 'qris', 'other_va'];
+  } else if (selectedMethod === 'bni') {
+    enabledPayments = ['bni_va', 'bank_transfer', 'gopay', 'qris', 'other_va'];
+  } else if (selectedMethod === 'bsi' || selectedMethod === 'jatim') {
+    enabledPayments = ['other_va', 'bank_transfer', 'gopay', 'qris', 'bca_va', 'bri_va'];
+  }
+
   // 5. Susun payload Snap Midtrans sesuai dokumentasi resmi
   const snapPayload = {
     transaction_details: {
@@ -173,6 +200,7 @@ async function handleCreateTransaction(req, res) {
       first_name: customerName,
       email: customerEmail,
     },
+    enabled_payments: enabledPayments,
     expiry: {
       unit: 'minutes',
       duration: Math.max(15, remainingMinutes),

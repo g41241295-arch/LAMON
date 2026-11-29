@@ -520,7 +520,8 @@ class _RingkasanPembayaranScreenState extends State<RingkasanPembayaranScreen> {
       }
 
       if (mounted) {
-        // Navigasi ke Layar Status Pembayaran (Virtual Account) terlebih dahulu
+        // Navigasi ke Layar Status Pembayaran (Virtual Account)
+        // Pengguna akan menekan tombol "Buka Halaman Pembayaran" sendiri secara manual
         nav.pushReplacementNamed(
           '/konsultasi/virtual-account/$consultationId',
           arguments: {
@@ -530,11 +531,6 @@ class _RingkasanPembayaranScreenState extends State<RingkasanPembayaranScreen> {
             'orderId': snapResult?.orderId,
           },
         );
-
-        // Buka halaman pembayaran Snap di In-App Browser jika URL tersedia
-        if (snapResult != null && snapResult.redirectUrl.isNotEmpty) {
-          PaymentService.instance.openSnapPaymentUrl(snapResult.redirectUrl);
-        }
       }
     } catch (e) {
       if (mounted) {
