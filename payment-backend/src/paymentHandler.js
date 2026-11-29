@@ -141,6 +141,14 @@ async function handleCreateTransaction(req, res) {
   const customerName = (consultData.patientName || user.name || 'Pasien LAMON').trim();
   const customerEmail = (user.email || 'pasien@lamon.app').trim();
 
+  // URL Callback selesai pembayaran
+  const publicBase = (
+    process.env.BACKEND_PUBLIC_URL ||
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null) ||
+    `${req.protocol}://${req.get('host')}`
+  ).trim();
+  const finishUrl = `${publicBase.replace(/\/$/, '')}/payment-finish`;
+
   // 5. Susun payload Snap Midtrans sesuai dokumentasi resmi
   const snapPayload = {
     transaction_details: {
@@ -170,7 +178,7 @@ async function handleCreateTransaction(req, res) {
       duration: Math.max(15, remainingMinutes),
     },
     callbacks: {
-      finish: 'https://lamon.app/payment-finish',
+      finish: finishUrl,
     },
   };
 

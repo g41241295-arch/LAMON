@@ -515,17 +515,13 @@ class _RingkasanPembayaranScreenState extends State<RingkasanPembayaranScreen> {
         snapResult = await PaymentService.instance.createTransaction(
           consultationId: consultationId,
         );
-
-        if (snapResult.redirectUrl.isNotEmpty) {
-          // Buka halaman pembayaran Snap di In-App Browser
-          await PaymentService.instance.openSnapPaymentUrl(snapResult.redirectUrl);
-        }
       } catch (err) {
         debugPrint('[RingkasanPembayaran] Catatan Snap: $err');
       }
 
       if (mounted) {
-        nav.pushNamed(
+        // Navigasi ke Layar Status Pembayaran (Virtual Account) terlebih dahulu
+        nav.pushReplacementNamed(
           '/konsultasi/virtual-account/$consultationId',
           arguments: {
             'consultationId': consultationId,
@@ -534,6 +530,11 @@ class _RingkasanPembayaranScreenState extends State<RingkasanPembayaranScreen> {
             'orderId': snapResult?.orderId,
           },
         );
+
+        // Buka halaman pembayaran Snap di In-App Browser jika URL tersedia
+        if (snapResult != null && snapResult.redirectUrl.isNotEmpty) {
+          PaymentService.instance.openSnapPaymentUrl(snapResult.redirectUrl);
+        }
       }
     } catch (e) {
       if (mounted) {

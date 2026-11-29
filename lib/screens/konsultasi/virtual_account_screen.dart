@@ -32,7 +32,6 @@ class _VirtualAccountScreenState extends State<VirtualAccountScreen>
   bool _isLoading = true;
   bool _isCheckingStatus = false;
   bool _isCreatingSnap = false;
-  bool _hasNavigatedToSuccess = false;
 
   Timer? _countdownTimer;
   Duration _remaining = Duration.zero;
@@ -89,18 +88,6 @@ class _VirtualAccountScreenState extends State<VirtualAccountScreen>
       });
 
       _startCountdownTimer();
-
-      // Jika status menjadi PAID dari backend / webhook, arahkan ke layar sukses
-      if (data != null && data.isPaid && !_hasNavigatedToSuccess) {
-        _hasNavigatedToSuccess = true;
-        Future.delayed(const Duration(milliseconds: 600), () {
-          if (mounted) {
-            Navigator.of(context).pushReplacementNamed(
-              '/konsultasi/payment-success/${widget.consultationId}',
-            );
-          }
-        });
-      }
     });
   }
 
@@ -206,8 +193,27 @@ class _VirtualAccountScreenState extends State<VirtualAccountScreen>
     }
   }
 
+  /// Aksi saat pengguna menekan tombol "Pembayaran Selesai"
+  Future<void> _onPembayaranSelesaiPressed() async {
+    final c = _consultation;
+    // Jika data live sudah berstatus Lunas (paid):
+    if (c != null && c.isPaid) {
+      Navigator.of(context).pushReplacementNamed(
+        '/konsultasi/payment-success/${widget.consultationId}',
+        arguments: c,
+      );
+      return;
+    }
+
+    // Jika belum lunas di lokal, cek status ke backend Midtrans dengan navigasi jika lunas
+    await _handleCheckPaymentStatus(silent: false, navigateIfPaid: true);
+  }
+
   /// Memanggil endpoint POST /api/check-payment di backend
-  Future<void> _handleCheckPaymentStatus({bool silent = false}) async {
+  Future<void> _handleCheckPaymentStatus({
+    bool silent = false,
+    bool navigateIfPaid = false,
+  }) async {
     if (_isCheckingStatus) return;
     setState(() => _isCheckingStatus = true);
 
@@ -221,19 +227,21 @@ class _VirtualAccountScreenState extends State<VirtualAccountScreen>
       if (!mounted) return;
 
       if (result.paymentStatus == 'paid') {
-        if (!silent) {
+        if (navigateIfPaid) {
+          Navigator.of(context).pushReplacementNamed(
+            '/konsultasi/payment-success/${widget.consultationId}',
+            arguments: _consultation,
+          );
+        } else if (!silent) {
           showConsultationSnackBar(
             context,
-            message: 'Pembayaran berhasil dikonfirmasi!',
+            message: 'Pembayaran berhasil dikonfirmasi! Silakan klik tombol Pembayaran Selesai.',
             isSuccess: true,
           );
         }
       } else if (result.paymentStatus == 'pending') {
         if (!silent) {
-          showConsultationSnackBar(
-            context,
-            message: 'Pembayaran masih berstatus pending. Silakan selesaikan tagihan.',
-          );
+          _showPaymentPendingDialog();
         }
       } else {
         if (!silent) {
@@ -266,6 +274,87 @@ class _VirtualAccountScreenState extends State<VirtualAccountScreen>
     } finally {
       if (mounted) setState(() => _isCheckingStatus = false);
     }
+  }
+
+  /// Dialog pemberitahuan bila pembayaran masih berstatus pending saat user menekan Pembayaran Selesai
+  void _showPaymentPendingDialog() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: const BoxDecoration(
+                color: Color(0xFFFFF3E0),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.hourglass_empty_rounded,
+                color: Color(0xFFE0913A),
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Menunggu Pembayaran',
+                style: GoogleFonts.poppins(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: ConsultationTheme.primary,
+                ),
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          'Transaksi Anda belum terverifikasi lunas di Midtrans. Jika Anda baru saja menyelesaikan transaksi, mohon tunggu beberapa detik lalu tekan tombol "Pembayaran Selesai" kembali.\n\nJika belum melakukan pembayaran, silakan tekan "Bayar di Midtrans".',
+          style: GoogleFonts.poppins(
+            fontSize: 12.5,
+            color: ConsultationTheme.secondaryText,
+            height: 1.45,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(
+              'Tutup',
+              style: GoogleFonts.poppins(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: ConsultationTheme.secondaryText,
+              ),
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              _openMidtransPayment();
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: ConsultationTheme.primary,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            child: Text(
+              'Bayar di Midtrans',
+              style: GoogleFonts.poppins(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   void _copyText(BuildContext context, String text, String label) {
@@ -339,7 +428,42 @@ class _VirtualAccountScreenState extends State<VirtualAccountScreen>
 
                       // ── 3. Kartu Fokus Transaksi & Aksi Bayar ────────────────────
                       _buildTransactionCard(c),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 14),
+
+                      // ── Panduan Alur Pembayaran Midtrans ──
+                      if (!c.isPaid && !_isExpired && !c.isExpired && !c.isPaymentFailed) ...[
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF0F7FB),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: const Color(0xFFBCE0F0), width: 1),
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Icon(
+                                Icons.info_outline_rounded,
+                                size: 18,
+                                color: ConsultationTheme.primary,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  'Setelah menyelesaikan pembayaran di halaman web Midtrans, tutup browser dan klik tombol "Pembayaran Selesai" di bawah untuk verifikasi.',
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 12,
+                                    color: ConsultationTheme.primary,
+                                    height: 1.45,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                      ],
 
                       // ── 4. Kartu "Detail Pembayaran" ────────────────────────────
                       _buildDetailPembayaranCard(c),
@@ -787,19 +911,18 @@ class _VirtualAccountScreenState extends State<VirtualAccountScreen>
         decoration: BoxDecoration(
           color: Colors.white,
           border: const Border(top: BorderSide(color: ConsultationTheme.cardBorder, width: 1.2)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.04),
+              blurRadius: 10,
+              offset: const Offset(0, -3),
+            ),
+          ],
         ),
         child: PrimaryButton(
-          text: 'Buka Ruang Chat',
-          icon: Icons.chat_bubble_rounded,
-          onPressed: () {
-            Navigator.of(context).pushReplacementNamed(
-              '/konsultasi/chat/${c.id}',
-              arguments: {
-                'initialConsultation': c,
-                'patientUid': c.patientUid,
-              },
-            );
-          },
+          text: 'Pembayaran Selesai',
+          icon: Icons.check_circle_rounded,
+          onPressed: _onPembayaranSelesaiPressed,
         ),
       );
     }
@@ -843,41 +966,49 @@ class _VirtualAccountScreenState extends State<VirtualAccountScreen>
                 ),
               ],
             )
-          : Column(
-              mainAxisSize: MainAxisSize.min,
+          : Row(
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: _isCheckingStatus ? null : () => _handleCheckPaymentStatus(),
-                        icon: _isCheckingStatus
-                            ? const SizedBox(
-                                width: 14,
-                                height: 14,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Icon(Icons.sync_rounded, size: 16),
-                        label: Text(
-                          _isCheckingStatus ? 'Memeriksa...' : 'Cek Status',
-                          style: GoogleFonts.poppins(fontSize: 12.5, fontWeight: FontWeight.w600),
-                        ),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: ConsultationTheme.primary,
-                          side: const BorderSide(color: ConsultationTheme.primary, width: 1.2),
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                        ),
+                Expanded(
+                  flex: 4,
+                  child: OutlinedButton.icon(
+                    onPressed: _isCreatingSnap ? null : _openMidtransPayment,
+                    icon: _isCreatingSnap
+                        ? const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.payment_rounded, size: 16),
+                    label: Text(
+                      _isCreatingSnap ? 'Menyiapkan...' : 'Bayar Sekarang',
+                      style: GoogleFonts.poppins(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: ConsultationTheme.primary,
+                      side: const BorderSide(
+                        color: ConsultationTheme.primary,
+                        width: 1.2,
+                      ),
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: PrimaryButton(
-                        text: 'Bayar Sekarang',
-                        onPressed: _openMidtransPayment,
-                      ),
-                    ),
-                  ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  flex: 5,
+                  child: PrimaryButton(
+                    text: _isCheckingStatus ? 'Memeriksa...' : 'Pembayaran Selesai',
+                    icon: _isCheckingStatus ? null : Icons.check_circle_rounded,
+                    onPressed: _isCheckingStatus ? null : _onPembayaranSelesaiPressed,
+                  ),
                 ),
               ],
             ),
