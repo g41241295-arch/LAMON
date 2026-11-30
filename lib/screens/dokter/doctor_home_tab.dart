@@ -15,6 +15,7 @@ import '../../services/profile_photo_service.dart';
 import 'widgets/doctor_calendar_card.dart';
 import 'doctor_notifications_screen.dart';
 import 'doctor_waiting_confirmation_screen.dart';
+import '../../widgets/top_notification.dart';
 
 /// Tab 1: Beranda Dokter (Design System Formal Konsisten dengan Area Pasien)
 class DoctorHomeTab extends StatelessWidget {
@@ -1036,11 +1037,9 @@ class DoctorHomeTab extends StatelessWidget {
     } catch (e) {
       debugPrint('[DoctorHomeTab] Error confirming consultation: $e');
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Gagal mengonfirmasi konsultasi: $e'),
-            backgroundColor: DoctorTheme.alertRed,
-          ),
+        TopNotification.showError(
+          context,
+          'Gagal mengonfirmasi konsultasi: $e',
         );
       }
     }
@@ -1131,21 +1130,17 @@ class DoctorHomeTab extends StatelessWidget {
       }
 
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Permintaan konsultasi telah ditolak'),
-            backgroundColor: DoctorTheme.primary,
-          ),
+        TopNotification.showInfo(
+          context,
+          'Permintaan konsultasi telah ditolak',
         );
       }
     } catch (e) {
       debugPrint('[DoctorHomeTab] Error rejecting consultation: $e');
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Gagal menolak konsultasi: $e'),
-            backgroundColor: DoctorTheme.alertRed,
-          ),
+        TopNotification.showError(
+          context,
+          'Gagal menolak konsultasi: $e',
         );
       }
     }

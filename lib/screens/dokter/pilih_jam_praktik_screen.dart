@@ -5,6 +5,7 @@ import '../../constants/practice_slot_constants.dart';
 import '../../services/doctor_service.dart';
 import '../../utils/app_date_formatter.dart';
 import '../../widgets/app_header_pill.dart';
+import '../../widgets/top_notification.dart';
 
 /// Layar Pilih Jam Praktik Dokter untuk suatu tanggal.
 /// Menggunakan Design System Formal LAMON (Warm Off-White + Deep Teal).
@@ -138,12 +139,9 @@ class _PilihJamPraktikScreenState extends State<PilihJamPraktikScreen> {
 
     if (endMinutes <= startMinutes) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Jam selesai harus setelah jam mulai.'),
-            backgroundColor: DoctorTheme.alertRed,
-            behavior: SnackBarBehavior.floating,
-          ),
+        TopNotification.showWarning(
+          context,
+          'Jam selesai harus setelah jam mulai.',
         );
       }
       return;
@@ -237,27 +235,19 @@ class _PilihJamPraktikScreenState extends State<PilihJamPraktikScreen> {
       );
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              slotsToSave.isEmpty
-                  ? 'Jadwal dihapus (hari libur).'
-                  : 'Jadwal praktik berhasil disimpan.',
-            ),
-            backgroundColor: DoctorTheme.successGreen,
-            behavior: SnackBarBehavior.floating,
-          ),
+        TopNotification.showSuccess(
+          context,
+          slotsToSave.isEmpty
+              ? 'Jadwal dihapus (hari libur).'
+              : 'Jadwal praktik berhasil disimpan.',
         );
         Navigator.pop(context, true);
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Gagal menyimpan jadwal: $e'),
-            backgroundColor: DoctorTheme.alertRed,
-            behavior: SnackBarBehavior.floating,
-          ),
+        TopNotification.showError(
+          context,
+          'Gagal menyimpan jadwal: $e',
         );
       }
     } finally {

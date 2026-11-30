@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../constants/app_colors.dart';
 import '../routes/app_routes.dart';
+import 'top_notification.dart';
 
 class BottomNavBar extends StatelessWidget {
   final VoidCallback? onChatTap;
@@ -55,13 +56,10 @@ class BottomNavBar extends StatelessWidget {
                   tooltip: 'Pesan & Konsultasi',
                   onPressed: onChatTap ??
                       () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Halaman Pesan & Konsultasi akan segera hadir pada pembaruan berikutnya.',
-                            ),
-                            duration: Duration(seconds: 2),
-                          ),
+                        TopNotification.showInfo(
+                          context,
+                          'Halaman Pesan & Konsultasi akan segera hadir pada pembaruan berikutnya.',
+                          duration: const Duration(seconds: 2),
                         );
                       },
                 ),

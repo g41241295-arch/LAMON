@@ -6,6 +6,7 @@ import '../models/meal_reminder_plan.dart';
 import '../widgets/calendar_header_illustration.dart';
 import '../widgets/glass_container.dart';
 import 'atur_jam_makan_screen.dart';
+import '../../widgets/top_notification.dart';
 
 // Konstanta ukuran kalender (skala desain 390dp)
 const double kCalCellW = 36; // lebar kotak (dp)
@@ -100,10 +101,9 @@ class _KalenderJadwalScreenState extends State<KalenderJadwalScreen>
             !_selectedStartDate!.isAfter(freshToday)) {
           _selectedStartDate = null;
           _selectedEndDate = null;
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Tanggal sudah lewat, silakan pilih ulang.'),
-            ),
+          TopNotification.showWarning(
+            context,
+            'Tanggal sudah lewat, silakan pilih ulang.',
           );
         }
       });
@@ -121,10 +121,9 @@ class _KalenderJadwalScreenState extends State<KalenderJadwalScreen>
         if (_selectedStartDate != null && !_selectedStartDate!.isAfter(today)) {
           _selectedStartDate = null;
           _selectedEndDate = null;
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Tanggal sudah lewat, silakan pilih ulang.'),
-            ),
+          TopNotification.showWarning(
+            context,
+            'Tanggal sudah lewat, silakan pilih ulang.',
           );
         }
       });

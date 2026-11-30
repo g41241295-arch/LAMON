@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../providers/app_state.dart';
 import 'screening_scaffold.dart';
 import 'widgets/screening_avatars.dart';
+import '../../widgets/top_notification.dart';
 
 class ScreeningHistoryScreen extends StatefulWidget {
   const ScreeningHistoryScreen({super.key});
@@ -52,25 +53,9 @@ class _ScreeningHistoryScreenState extends State<ScreeningHistoryScreen> {
     });
 
     if (!saved) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              const Icon(Icons.wifi_off_rounded, color: Colors.white, size: 20),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'Koneksi internet bermasalah. Data tersimpan lokal & akan disinkronkan otomatis.',
-                  style: GoogleFonts.poppins(fontSize: 12, fontWeight: FontWeight.w500),
-                ),
-              ),
-            ],
-          ),
-          backgroundColor: const Color(0xFFD97706),
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          duration: const Duration(seconds: 4),
-        ),
+      TopNotification.showWarning(
+        context,
+        'Koneksi internet bermasalah. Data tersimpan lokal & akan disinkronkan otomatis.',
       );
     }
 

@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../constants/doctor_theme.dart';
 import '../../../utils/app_date_formatter.dart';
 import '../pilih_jam_praktik_screen.dart';
+import '../../../widgets/top_notification.dart';
 
 /// Widget Kalender Bulanan Praktik Dokter bergaya formal, bersih, dan profesional.
 class DoctorCalendarCard extends StatefulWidget {
@@ -143,13 +144,10 @@ class _DoctorCalendarCardState extends State<DoctorCalendarCard> {
               return GestureDetector(
                 onTap: () {
                   if (isPast) {
-                    ScaffoldMessenger.of(context).clearSnackBars();
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Tanggal sudah lewat'),
-                        duration: Duration(seconds: 2),
-                        behavior: SnackBarBehavior.floating,
-                      ),
+                    TopNotification.showWarning(
+                      context,
+                      'Tanggal sudah lewat',
+                      duration: const Duration(seconds: 2),
                     );
                   } else {
                     Navigator.push(

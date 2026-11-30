@@ -6,6 +6,7 @@ import '../../models/berita_article_model.dart';
 import '../../services/berita/berita_service.dart';
 import '../../widgets/admin/admin_widgets.dart';
 import '../../widgets/berita/berita_image.dart';
+import '../../widgets/top_notification.dart';
 import 'berita_form_screen.dart';
 
 class BeritaListAdminScreen extends StatefulWidget {
@@ -127,42 +128,11 @@ class _BeritaListAdminScreenState extends State<BeritaListAdminScreen> {
       final res = await _service.restoreStaticArticles();
       if (!mounted) return;
       final msg = '${res.restored} berita dipulihkan, ${res.alreadyExist} sudah ada.';
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Row(
-          children: [
-            const Icon(Icons.check_circle_outline_rounded, color: Colors.white, size: 20),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                msg,
-                style: GoogleFonts.poppins(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-          ],
-        ),
-        backgroundColor: AppColors.textPrimary,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        margin: const EdgeInsets.all(16),
-        duration: const Duration(seconds: 4),
-      ));
+      TopNotification.showSuccess(context, msg);
     } catch (e) {
       debugPrint('[KelolaBerita] Gagal pulihkan artikel: $e');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(
-            'Gagal memulihkan berita: $e',
-            style: GoogleFonts.poppins(fontSize: 13, color: Colors.white),
-          ),
-          backgroundColor: AppColors.textPrimary,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          margin: const EdgeInsets.all(16),
-        ));
+        TopNotification.showError(context, 'Gagal memulihkan berita: $e');
       }
     } finally {
       if (mounted) setState(() => _isSeeding = false);
@@ -221,46 +191,12 @@ class _BeritaListAdminScreenState extends State<BeritaListAdminScreen> {
         gambarUrl: artikel.gambarUrl,
       );
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Row(children: [
-            const Icon(Icons.check_circle_outline_rounded, color: Colors.white),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                'Artikel berhasil dihapus.',
-                style: GoogleFonts.poppins(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-          ]),
-          backgroundColor: AppColors.textPrimary,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          margin: const EdgeInsets.all(16),
-        ));
+        TopNotification.showSuccess(context, 'Artikel berhasil dihapus.');
       }
     } catch (e) {
       debugPrint('[KelolaBerita] Gagal menghapus artikel: $e');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Row(children: [
-            const Icon(Icons.error_outline_rounded, color: Colors.white, size: 20),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                'Gagal menghapus artikel: $e',
-                style: GoogleFonts.poppins(fontSize: 13, color: Colors.white),
-              ),
-            ),
-          ]),
-          backgroundColor: AppColors.textPrimary,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          margin: const EdgeInsets.all(16),
-        ));
+        TopNotification.showError(context, 'Gagal menghapus artikel: $e');
       }
     } finally {
       if (mounted) setState(() => _deletingId = '');

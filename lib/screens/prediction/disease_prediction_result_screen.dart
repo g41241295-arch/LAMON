@@ -5,6 +5,7 @@ import '../../providers/app_state.dart';
 import '../../services/prediction_history_repository.dart';
 import '../../widgets/app_scaffold.dart';
 import 'widgets/factor_contribution_bar.dart';
+import '../../widgets/top_notification.dart';
 
 class DiseasePredictionResultScreen extends StatefulWidget {
   final RefluxPredictionResult result;
@@ -31,32 +32,15 @@ class _DiseasePredictionResultScreenState
     if (_isSaved || _isSaving) return;
 
     if (!_repository.isAuthenticated) {
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              Icon(Icons.info_outline_rounded, color: Colors.white, size: 20),
-              SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'Silakan masuk akun terlebih dahulu untuk menyimpan riwayat.',
-                  style: GoogleFonts.poppins(fontSize: 13),
-                ),
-              ),
-            ],
-          ),
-          backgroundColor: const Color(0xFFC62828),
-          behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 4),
-          action: SnackBarAction(
-            label: 'Masuk',
-            textColor: Colors.white,
-            onPressed: () {
-              Navigator.pushNamed(context, '/login');
-            },
-          ),
-        ),
+      TopNotification.show(
+        context,
+        message: 'Silakan masuk akun terlebih dahulu untuk menyimpan riwayat.',
+        isError: true,
+        duration: const Duration(seconds: 4),
+        actionLabel: 'Masuk',
+        onActionPressed: () {
+          Navigator.pushNamed(context, '/login');
+        },
       );
       return;
     }
@@ -78,34 +62,12 @@ class _DiseasePredictionResultScreenState
         _isSaving = false;
       });
 
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
-              SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'Hasil analisis berhasil disimpan ke riwayat akun!',
-                  style: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w600),
-                ),
-              ),
-            ],
-          ),
-          backgroundColor: const Color(0xFF1C4E68),
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          duration: const Duration(seconds: 4),
-          action: SnackBarAction(
-            label: 'Lihat',
-            textColor: const Color(0xFFFFF7D6),
-            onPressed: _goToHistory,
-          ),
-        ),
+      TopNotification.showSuccess(
+        context,
+        'Hasil analisis berhasil disimpan ke riwayat akun!',
+        duration: const Duration(seconds: 4),
+        actionLabel: 'Lihat',
+        onActionPressed: _goToHistory,
       );
     } catch (e) {
       if (!mounted) return;
@@ -113,35 +75,15 @@ class _DiseasePredictionResultScreenState
         _isSaving = false;
       });
 
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              const Icon(Icons.error_outline_rounded, color: Colors.white, size: 20),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'Gagal menyimpan: ${e.toString().replaceAll("Exception: ", "")}',
-                  style: GoogleFonts.poppins(fontSize: 13),
-                ),
-              ),
-            ],
-          ),
-          backgroundColor: const Color(0xFFC62828),
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          duration: const Duration(seconds: 4),
-        ),
+      TopNotification.showError(
+        context,
+        'Gagal menyimpan: ${e.toString().replaceAll("Exception: ", "")}',
       );
     }
   }
 
   void _goToHistory() {
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    TopNotification.dismiss();
     Navigator.pushNamedAndRemoveUntil(
       context,
       '/prediksi-penyakit/riwayat',

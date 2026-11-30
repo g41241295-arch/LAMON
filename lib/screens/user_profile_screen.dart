@@ -13,6 +13,7 @@ import '../routes/app_routes.dart';
 import '../services/fcm_service.dart';
 import '../auth/biometric_service.dart';
 import '../pengingat_jam_makan/services/meal_reminder_service.dart';
+import '../widgets/top_notification.dart';
 
 class UserProfileScreen extends StatefulWidget {
   const UserProfileScreen({super.key});
@@ -435,23 +436,14 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       setState(() {
         _photoBase64 = null;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Foto profil dihapus'),
-          backgroundColor: AppColors.successGreen,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      TopNotification.showSuccess(context, 'Foto profil dihapus');
     } catch (e) {
       debugPrint('[UserProfileScreen] Gagal menghapus foto: $e');
       if (mounted) {
         final message = e.toString().replaceAll('Exception: ', '').trim();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(message.isNotEmpty ? message : 'Gagal menghapus foto profil'),
-            backgroundColor: Colors.red,
-            behavior: SnackBarBehavior.floating,
-          ),
+        TopNotification.showError(
+          context,
+          message.isNotEmpty ? message : 'Gagal menghapus foto profil',
         );
       }
     } finally {
@@ -474,23 +466,14 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       setState(() {
         _photoBase64 = b64;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Foto profil diperbarui'),
-          backgroundColor: AppColors.successGreen,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      TopNotification.showSuccess(context, 'Foto profil diperbarui');
     } catch (e) {
       debugPrint('[UserProfileScreen] Gagal mengganti foto: $e');
       if (mounted) {
         final message = e.toString().replaceAll('Exception: ', '').trim();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(message.isNotEmpty ? message : 'Gagal memperbarui foto profil'),
-            backgroundColor: Colors.red,
-            behavior: SnackBarBehavior.floating,
-          ),
+        TopNotification.showError(
+          context,
+          message.isNotEmpty ? message : 'Gagal memperbarui foto profil',
         );
       }
     } finally {
@@ -1153,14 +1136,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                             }
                             if (!mounted) return;
 
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  'Berhasil terhubung ke SatuSehat! IHS Pasien: ${result.ihsNumber ?? '-'}',
-                                ),
-                                backgroundColor: AppColors.successGreen,
-                                behavior: SnackBarBehavior.floating,
-                              ),
+                            TopNotification.showSuccess(
+                              context,
+                              'Berhasil terhubung ke SatuSehat! IHS Pasien: ${result.ihsNumber ?? '-'}',
                             );
 
                             await _loadUserData();
@@ -1379,12 +1357,10 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                         InkWell(
                           onTap: () {
                             Clipboard.setData(ClipboardData(text: _ihsNumber!));
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Nomor IHS berhasil disalin'),
-                                duration: Duration(seconds: 2),
-                                behavior: SnackBarBehavior.floating,
-                              ),
+                            TopNotification.showSuccess(
+                              context,
+                              'Nomor IHS berhasil disalin',
+                              duration: const Duration(seconds: 2),
                             );
                           },
                           borderRadius: BorderRadius.circular(6),

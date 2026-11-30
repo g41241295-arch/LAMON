@@ -6,6 +6,7 @@ import '../../models/consultation_model.dart';
 import '../../services/doctor_service.dart';
 import '../../utils/app_date_formatter.dart';
 import '../konsultasi/chat_dokter_screen.dart';
+import '../../widgets/top_notification.dart';
 
 /// Halaman Menunggu Konfirmasi (Design System Formal LAMON - Gambar 5)
 /// Menampilkan daftar permintaan konsultasi yang menunggu respons dokter.
@@ -355,11 +356,9 @@ class _DoctorWaitingConfirmationScreenState
     } catch (e) {
       debugPrint('[DoctorWaitingConfirmation] Error accepting: $e');
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Gagal menerima konsultasi: $e'),
-            backgroundColor: DoctorTheme.alertRed,
-          ),
+        TopNotification.showError(
+          context,
+          'Gagal menerima konsultasi: $e',
         );
       }
     }
@@ -454,21 +453,17 @@ class _DoctorWaitingConfirmationScreenState
       }
 
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Permintaan konsultasi telah ditolak'),
-            backgroundColor: DoctorTheme.primary,
-          ),
+        TopNotification.showInfo(
+          context,
+          'Permintaan konsultasi telah ditolak',
         );
       }
     } catch (e) {
       debugPrint('[DoctorWaitingConfirmation] Error rejecting: $e');
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Gagal menolak konsultasi: $e'),
-            backgroundColor: DoctorTheme.alertRed,
-          ),
+        TopNotification.showError(
+          context,
+          'Gagal menolak konsultasi: $e',
         );
       }
     }

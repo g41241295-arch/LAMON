@@ -10,6 +10,7 @@ import '../../services/ensiklopedia_service.dart';
 import '../../utils/app_exception.dart';
 import '../../widgets/admin/admin_markdown_editor.dart';
 import '../../widgets/admin/admin_widgets.dart';
+import '../../widgets/top_notification.dart';
 
 class EnsiklopediaFormScreen extends StatefulWidget {
   final EnsiklopediaEntry? initialEntry; // null = mode tambah
@@ -323,7 +324,7 @@ class _EnsiklopediaFormScreenState extends State<EnsiklopediaFormScreen> {
         }, SetOptions(merge: true));
 
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(_successSnackbar('Data gastropedia berhasil diperbarui.'));
+          TopNotification.showSuccess(context, 'Data gastropedia berhasil diperbarui.');
           Navigator.of(context).pop();
         }
       } else {
@@ -364,7 +365,7 @@ class _EnsiklopediaFormScreenState extends State<EnsiklopediaFormScreen> {
         }, SetOptions(merge: true));
 
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(_successSnackbar('Data gastropedia berhasil ditambahkan.'));
+          TopNotification.showSuccess(context, 'Data gastropedia berhasil ditambahkan.');
           Navigator.of(context).pop();
         }
       }
@@ -383,44 +384,10 @@ class _EnsiklopediaFormScreenState extends State<EnsiklopediaFormScreen> {
   }
 
   void _showError(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Icon(Icons.error_outline_rounded, color: Colors.white, size: 20),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                msg,
-                style: GoogleFonts.poppins(fontSize: 12.5, fontWeight: FontWeight.w500),
-              ),
-            ),
-          ],
-        ),
-        backgroundColor: AppColors.adminRed,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        margin: const EdgeInsets.all(16),
-        duration: const Duration(seconds: 6),
-      ),
-    );
+    TopNotification.showError(context, msg);
   }
 
-  SnackBar _successSnackbar(String msg) => SnackBar(
-        content: Row(
-          children: [
-            const Icon(Icons.check_circle_outline_rounded, color: Colors.white),
-            const SizedBox(width: 10),
-            Expanded(child: Text(msg, style: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w600))),
-          ],
-        ),
-        backgroundColor: AppColors.successGreen,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        margin: const EdgeInsets.all(16),
-        duration: const Duration(seconds: 3),
-      );
+
 
   Widget _buildFormHeader() {
     final title = _isEditMode ? 'Edit Gastropedia' : 'Tambah Gastropedia';

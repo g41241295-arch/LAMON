@@ -8,6 +8,7 @@ import '../../services/consultation_service.dart';
 import '../../services/doctor_service.dart';
 import '../../utils/app_date_formatter.dart';
 import '../konsultasi/chat_dokter_screen.dart';
+import '../../widgets/top_notification.dart';
 
 /// Tab/Layar: Daftar Pesan Pasien untuk Dokter (Design System Formal LAMON)
 class DoctorMessagesTab extends StatefulWidget {
@@ -676,11 +677,9 @@ class _DoctorMessagesTabState extends State<DoctorMessagesTab> {
   Future<void> _handleDeleteConversation(ConsultationModel item) async {
     if (!item.isCompleted && !item.isExpired) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Selesaikan konsultasi terlebih dahulu.'),
-            behavior: SnackBarBehavior.floating,
-          ),
+        TopNotification.showWarning(
+          context,
+          'Selesaikan konsultasi terlebih dahulu.',
         );
       }
       return;
@@ -742,40 +741,30 @@ class _DoctorMessagesTabState extends State<DoctorMessagesTab> {
       );
 
       if (mounted) {
-        ScaffoldMessenger.of(context).clearSnackBars();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-                'Chat dengan ${item.displayPatientName} dihapus dari daftar pesan'),
-            duration: const Duration(seconds: 5),
-            behavior: SnackBarBehavior.floating,
-            action: SnackBarAction(
-              label: 'Urungkan',
-              textColor: Colors.amber,
-              onPressed: () async {
-                try {
-                  await _consultationService.hideConsultationByDoctor(
-                    patientUid: item.patientUid,
-                    consultationId: item.id,
-                    hidden: false,
-                  );
-                } catch (e) {
-                  debugPrint('Gagal membatalkan penghapusan: $e');
-                }
-              },
-            ),
-          ),
+        TopNotification.show(
+          context,
+          message: 'Chat dengan ${item.displayPatientName} dihapus dari daftar pesan',
+          duration: const Duration(seconds: 5),
+          actionLabel: 'Urungkan',
+          onActionPressed: () async {
+            try {
+              await _consultationService.hideConsultationByDoctor(
+                patientUid: item.patientUid,
+                consultationId: item.id,
+                hidden: false,
+              );
+            } catch (e) {
+              debugPrint('Gagal membatalkan penghapusan: $e');
+            }
+          },
         );
       }
     } catch (e) {
       debugPrint('[DoctorMessagesTab] Error hiding consultation: $e');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Gagal menghapus chat: $e'),
-            backgroundColor: DoctorTheme.alertRed,
-            behavior: SnackBarBehavior.floating,
-          ),
+        TopNotification.showError(
+          context,
+          'Gagal menghapus chat: $e',
         );
       }
     }

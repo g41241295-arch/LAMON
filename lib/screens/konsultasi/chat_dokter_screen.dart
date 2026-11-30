@@ -14,6 +14,7 @@ import '../../services/notification_service.dart';
 import '../../utils/app_date_formatter.dart';
 import 'widgets/chat_bubble.dart';
 import 'widgets/doctor_avatar.dart';
+import '../../widgets/top_notification.dart';
 
 /// Layar Chat Interaktif (dipakai bersama oleh Pasien maupun Dokter).
 ///
@@ -283,17 +284,11 @@ class _ChatDokterScreenState extends State<ChatDokterScreen> {
 
   void _showAppSnackBar(String message, {bool isError = false, bool isSuccess = false}) {
     if (!mounted) return;
-    final color = isError
-        ? Colors.red
-        : (isSuccess ? AppColors.successGreen : AppColors.primary);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: color,
-        behavior: SnackBarBehavior.floating,
-        margin: const EdgeInsets.only(bottom: 80, left: 16, right: 16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      ),
+    TopNotification.show(
+      context,
+      message: message,
+      isSuccess: isSuccess,
+      isError: isError,
     );
   }
 

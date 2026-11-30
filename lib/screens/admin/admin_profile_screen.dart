@@ -7,7 +7,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../constants/app_colors.dart';
 import '../../services/fcm_service.dart';
-import '../../widgets/gastropedia/gastropedia_header.dart';
+import '../../widgets/top_notification.dart';
 
 class AdminProfileScreen extends StatefulWidget {
   const AdminProfileScreen({super.key});
@@ -314,23 +314,14 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
       setState(() {
         _photoBase64 = null;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Foto profil dihapus'),
-          backgroundColor: AppColors.successGreen,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      TopNotification.showSuccess(context, 'Foto profil dihapus');
     } catch (e) {
       debugPrint('[AdminProfile] Gagal menghapus foto: $e');
       if (mounted) {
         final message = e.toString().replaceAll('Exception: ', '').trim();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(message.isNotEmpty ? message : 'Gagal menghapus foto profil'),
-            backgroundColor: Colors.red,
-            behavior: SnackBarBehavior.floating,
-          ),
+        TopNotification.showError(
+          context,
+          message.isNotEmpty ? message : 'Gagal menghapus foto profil',
         );
       }
     } finally {
@@ -349,23 +340,14 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
       if (b64 == null) return;
       if (!mounted) return;
       setState(() => _photoBase64 = b64);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Foto profil diperbarui'),
-          backgroundColor: AppColors.successGreen,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      TopNotification.showSuccess(context, 'Foto profil diperbarui');
     } catch (e) {
       debugPrint('[AdminProfile] Gagal mengganti foto: $e');
       if (mounted) {
         final message = e.toString().replaceAll('Exception: ', '').trim();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(message.isNotEmpty ? message : 'Gagal memperbarui foto profil'),
-            backgroundColor: Colors.red,
-            behavior: SnackBarBehavior.floating,
-          ),
+        TopNotification.showError(
+          context,
+          message.isNotEmpty ? message : 'Gagal memperbarui foto profil',
         );
       }
     } finally {
@@ -481,22 +463,16 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
         setState(() {
           _adminName = newName;
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Profil admin berhasil diperbarui.'),
-            backgroundColor: AppColors.successGreen,
-            behavior: SnackBarBehavior.floating,
-          ),
+        TopNotification.showSuccess(
+          context,
+          'Profil admin berhasil diperbarui.',
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Gagal memperbarui profil: $e'),
-            backgroundColor: Colors.red,
-            behavior: SnackBarBehavior.floating,
-          ),
+        TopNotification.showError(
+          context,
+          'Gagal memperbarui profil: $e',
         );
       }
     } finally {

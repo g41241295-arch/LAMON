@@ -7,6 +7,7 @@ import '../constants/app_colors.dart';
 import '../constants/app_assets.dart';
 import '../providers/app_state.dart';
 import '../auth/biometric_service.dart';
+import '../widgets/top_notification.dart';
 
 class GoogleAuthScreen extends StatefulWidget {
   const GoogleAuthScreen({super.key});
@@ -119,25 +120,9 @@ class _GoogleAuthScreenState extends State<GoogleAuthScreen> {
       setState(() {
         _isLoading = false;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              const Icon(Icons.error_outline_rounded, color: Colors.white, size: 20),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'Terjadi kendala saat login dengan Google. Silakan coba kembali.',
-                  style: GoogleFonts.poppins(fontSize: 12.5, fontWeight: FontWeight.w500),
-                ),
-              ),
-            ],
-          ),
-          backgroundColor: const Color(0xFFD32F2F),
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          margin: const EdgeInsets.all(16),
-        ),
+      TopNotification.showError(
+        context,
+        'Terjadi kendala saat login dengan Google. Silakan coba kembali.',
       );
     }
   }

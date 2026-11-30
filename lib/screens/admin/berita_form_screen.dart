@@ -9,6 +9,7 @@ import '../../services/berita/berita_service.dart';
 import '../../utils/app_exception.dart';
 import '../../widgets/admin/admin_widgets.dart';
 import '../../widgets/berita/berita_image.dart';
+import '../../widgets/top_notification.dart';
 
 const List<String> _kKategori = [
   'Pencernaan',
@@ -337,51 +338,11 @@ class _BeritaFormScreenState extends State<BeritaFormScreen> {
   }
 
   void _showError(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Row(children: [
-        const Icon(Icons.error_outline_rounded, color: Colors.white, size: 20),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            msg,
-            style: GoogleFonts.poppins(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: Colors.white,
-            ),
-          ),
-        ),
-      ]),
-      backgroundColor: AppColors.textPrimary,
-      behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      margin: const EdgeInsets.all(16),
-      duration: const Duration(seconds: 4),
-    ));
+    TopNotification.showError(context, msg);
   }
 
   void _showSuccess(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Row(children: [
-        const Icon(Icons.check_circle_outline_rounded, color: Colors.white),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            msg,
-            style: GoogleFonts.poppins(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: Colors.white,
-            ),
-          ),
-        ),
-      ]),
-      backgroundColor: AppColors.textPrimary,
-      behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      margin: const EdgeInsets.all(16),
-      duration: const Duration(seconds: 3),
-    ));
+    TopNotification.showSuccess(context, msg);
   }
 
   // ── Toolbar editor markdown ───────────────────────────────────────────────

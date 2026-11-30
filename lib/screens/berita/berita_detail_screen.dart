@@ -6,6 +6,7 @@ import '../../models/berita_article_model.dart';
 import '../../widgets/berita/berita_image.dart';
 import '../../widgets/berita/berita_content_block.dart';
 import '../../widgets/berita/berita_card_small.dart';
+import '../../widgets/top_notification.dart';
 
 class BeritaDetailScreen extends StatefulWidget {
   final String articleId;
@@ -400,14 +401,9 @@ class _BeritaDetailScreenState extends State<BeritaDetailScreen> {
                     final Uri url = Uri.parse(article.sumberUrl);
                     if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
                       if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: const Text('Tidak dapat membuka tautan'),
-                            behavior: SnackBarBehavior.floating,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
+                        TopNotification.showError(
+                          context,
+                          'Tidak dapat membuka tautan',
                         );
                       }
                     }

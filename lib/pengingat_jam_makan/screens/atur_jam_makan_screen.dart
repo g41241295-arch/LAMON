@@ -5,6 +5,7 @@ import '../models/meal_reminder_plan.dart';
 import '../services/meal_reminder_service.dart';
 import '../widgets/meal_time_bottom_sheet.dart';
 import '../../widgets/app_scaffold.dart';
+import '../../widgets/top_notification.dart';
 
 /// Layar 3: Pengaturan Jam Makan dan Jam Tidur
 class AturJamMakanScreen extends StatefulWidget {
@@ -89,10 +90,9 @@ class _AturJamMakanScreenState extends State<AturJamMakanScreen> {
 
     // 1. Validasi tanggal mulai belum lewat
     if (targetStart.isBefore(today)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Tanggal mulai sudah lewat, silakan pilih ulang.'),
-        ),
+      TopNotification.showWarning(
+        context,
+        'Tanggal mulai sudah lewat, silakan pilih ulang.',
       );
       return;
     }
@@ -175,19 +175,18 @@ class _AturJamMakanScreenState extends State<AturJamMakanScreen> {
       await MealReminderService.instance.savePlan(plan);
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Jadwal jam makan berhasil disimpan.'),
-            backgroundColor: Color(0xFF276F8F),
-          ),
+        TopNotification.showSuccess(
+          context,
+          'Jadwal jam makan berhasil disimpan.',
         );
         // Kembali ke menu dengan nilai true (trigger reload di Beranda)
         Navigator.pop(context, true);
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal menyimpan jadwal: $e')),
+        TopNotification.showError(
+          context,
+          'Gagal menyimpan jadwal: $e',
         );
       }
     } finally {

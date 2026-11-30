@@ -9,6 +9,7 @@ import '../../services/ensiklopedia_service.dart';
 import '../../widgets/admin/admin_widgets.dart';
 import 'ensiklopedia_form_screen.dart';
 import 'ensiklopedia_detail_screen.dart';
+import '../../widgets/top_notification.dart';
 
 class EnsiklopediaListScreen extends StatefulWidget {
   const EnsiklopediaListScreen({super.key});
@@ -98,8 +99,9 @@ class _EnsiklopediaListScreenState extends State<EnsiklopediaListScreen> {
               } catch (e) {
                 if (ctx.mounted) {
                   Navigator.of(ctx).pop(false);
-                  ScaffoldMessenger.of(ctx).showSnackBar(
-                    _errorSnackbar('Gagal menghapus: ${e.toString()}'),
+                  TopNotification.showError(
+                    ctx,
+                    'Gagal menghapus: ${e.toString()}',
                   );
                 }
               }
@@ -110,46 +112,14 @@ class _EnsiklopediaListScreenState extends State<EnsiklopediaListScreen> {
     );
 
     if (confirmed == true && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              const Icon(Icons.check_circle_outline_rounded,
-                  color: Colors.white),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'Data gastropedia "${entry.istilah}" berhasil dihapus.',
-                  style: GoogleFonts.poppins(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          backgroundColor: AppColors.textPrimary,
-          behavior: SnackBarBehavior.floating,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          margin: const EdgeInsets.all(16),
-          duration: const Duration(seconds: 3),
-        ),
+      TopNotification.showSuccess(
+        context,
+        'Data gastropedia "${entry.istilah}" berhasil dihapus.',
       );
     }
   }
 
-  SnackBar _errorSnackbar(String msg) => SnackBar(
-        content: Text(
-          msg,
-          style: GoogleFonts.poppins(fontSize: 13, color: Colors.white),
-        ),
-        backgroundColor: AppColors.textPrimary,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        margin: const EdgeInsets.all(16),
-      );
+
 
   Future<void> _seedInitialData() async {
     final confirm = await showDialog<bool>(
@@ -219,30 +189,13 @@ class _EnsiklopediaListScreenState extends State<EnsiklopediaListScreen> {
     try {
       final count = await _service.seedGastropediaData();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            count > 0
-                ? 'Berhasil menyinkronkan $count data baru ke database.'
-                : 'Seluruh data bawaan sudah tersinkron sebelumnya.',
-            style: GoogleFonts.poppins(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: Colors.white,
-            ),
-          ),
-          backgroundColor: AppColors.textPrimary,
-          behavior: SnackBarBehavior.floating,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          margin: const EdgeInsets.all(16),
-        ),
-      );
+      final msg = count > 0
+          ? 'Berhasil menyinkronkan $count data baru ke database.'
+          : 'Seluruh data bawaan sudah tersinkron sebelumnya.';
+      TopNotification.showSuccess(context, msg);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        _errorSnackbar('Gagal menyinkronkan data: $e'),
-      );
+      TopNotification.showError(context, 'Gagal menyinkronkan data: $e');
     }
   }
 

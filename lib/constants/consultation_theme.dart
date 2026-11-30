@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'app_colors.dart';
+import '../widgets/top_notification.dart';
 
 /// Design tokens dan komponen terpusat untuk seluruh fitur Konsultasi Dokter
 /// di sisi PASIEN aplikasi LAMON.
@@ -647,9 +648,9 @@ class SectionDivider extends StatelessWidget {
   }
 }
 
-/// Helper untuk menampilkan floating snackbar formal LAMON:
-/// margin 20, radius 14, latar biru tua #1F5C7A (atau hijau #2F7A57 untuk sukses),
-/// teks putih 13, ikon centang di kiri, dengan dukungan subteks untuk rincian kode/debug.
+/// Helper untuk menampilkan notifikasi mengambang formal LAMON di bagian atas layar:
+/// Desain modern, warna hijau untuk sukses, merah untuk error, atau biru LAMON untuk info,
+/// dengan dukungan subteks untuk rincian kode/debug.
 void showConsultationSnackBar(
   BuildContext context, {
   required String message,
@@ -659,66 +660,14 @@ void showConsultationSnackBar(
   SnackBarAction? action,
   Duration duration = const Duration(seconds: 4),
 }) {
-  final messenger = ScaffoldMessenger.of(context);
-  messenger.clearSnackBars();
-
-  Color bgColor = ConsultationTheme.primary;
-  IconData icon = Icons.info_outline_rounded;
-  if (isSuccess) {
-    bgColor = ConsultationTheme.green;
-    icon = Icons.check_circle_rounded;
-  } else if (isError) {
-    bgColor = ConsultationTheme.red;
-    icon = Icons.error_outline_rounded;
-  }
-
-  messenger.showSnackBar(
-    SnackBar(
-      behavior: SnackBarBehavior.floating,
-      margin: const EdgeInsets.all(20),
-      duration: duration,
-      backgroundColor: bgColor,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-      ),
-      elevation: 4,
-      content: Row(
-        crossAxisAlignment: subMessage != null
-            ? CrossAxisAlignment.start
-            : CrossAxisAlignment.center,
-        children: [
-          Icon(icon, color: Colors.white, size: 20),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  message,
-                  style: GoogleFonts.poppins(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
-                  ),
-                ),
-                if (subMessage != null && subMessage.isNotEmpty) ...[
-                  const SizedBox(height: 3),
-                  Text(
-                    subMessage,
-                    style: GoogleFonts.poppins(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w400,
-                      color: Colors.white.withValues(alpha: 0.85),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ),
-      action: action,
-    ),
+  TopNotification.show(
+    context,
+    message: message,
+    subMessage: subMessage,
+    isSuccess: isSuccess,
+    isError: isError,
+    duration: duration,
+    actionLabel: action?.label,
+    onActionPressed: action?.onPressed,
   );
 }

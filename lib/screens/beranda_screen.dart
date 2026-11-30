@@ -14,6 +14,7 @@ import 'beranda/widgets/formal_menu_grid.dart';
 import 'beranda/widgets/formal_info_section.dart';
 import '../routes/app_routes.dart';
 import '../constants/app_colors.dart';
+import '../widgets/top_notification.dart';
 
 /// Konstanta padding horizontal seragam untuk seluruh bagian Beranda
 const double kHPad = 20.0;
@@ -247,9 +248,9 @@ class BerandaScreenState extends State<BerandaScreen>
     final startMinStr = schedule.startMinute.toString().padLeft(2, '0');
     final timeStr =
         startMinStr == '00' ? '$startStr.00' : '$startStr.$startMinStr';
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-          content: Text('Belum waktunya makan. Tersedia pukul $timeStr')),
+    TopNotification.showInfo(
+      context,
+      'Belum waktunya makan. Tersedia pukul $timeStr',
     );
   }
 
@@ -270,12 +271,9 @@ class BerandaScreenState extends State<BerandaScreen>
         _loadStatusForCurrentDate();
       });
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Tidak dapat memilih tanggal di masa mendatang.'),
-          behavior: SnackBarBehavior.floating,
-          duration: Duration(seconds: 2),
-        ),
+      TopNotification.showWarning(
+        context,
+        'Tidak dapat memilih tanggal di masa mendatang.',
       );
     }
   }

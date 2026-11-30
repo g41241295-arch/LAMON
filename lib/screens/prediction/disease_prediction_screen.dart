@@ -6,6 +6,7 @@ import '../../widgets/app_scaffold.dart';
 import 'widgets/step_progress_bar.dart';
 import 'widgets/discrete_level_slider.dart';
 import 'widgets/diet_selection_card.dart';
+import '../../widgets/top_notification.dart';
 
 class DiseasePredictionScreen extends StatefulWidget {
   const DiseasePredictionScreen({super.key});
@@ -53,61 +54,11 @@ class _DiseasePredictionScreenState extends State<DiseasePredictionScreen> {
 
   void _showCompletionNotification() {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            Container(
-              width: 32,
-              height: 32,
-              decoration: const BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.white,
-              ),
-              child: const Icon(
-                Icons.check_circle_rounded,
-                color: Color(0xFF276F8F),
-                size: 24,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Semua indikator telah terisi',
-                    style: GoogleFonts.poppins(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
-                    ),
-                  ),
-                  SizedBox(height: 2),
-                  Text(
-                    'Tekan "Analisis Sekarang" untuk memproses data.',
-                    style: GoogleFonts.poppins(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w500,
-                      color: Color(0xFFE8F3F7),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        backgroundColor: const Color(0xFF1C4E68),
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
-        margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        elevation: 6,
-        duration: const Duration(seconds: 4),
-      ),
+    TopNotification.showSuccess(
+      context,
+      'Semua indikator telah terisi',
+      subMessage: 'Tekan "Analisis Sekarang" untuk memproses data.',
+      duration: const Duration(seconds: 4),
     );
   }
 
@@ -157,11 +108,9 @@ class _DiseasePredictionScreenState extends State<DiseasePredictionScreen> {
       setState(() {
         _isLoading = false;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Terjadi kendala saat menganalisis: $e'),
-          behavior: SnackBarBehavior.floating,
-        ),
+      TopNotification.showError(
+        context,
+        'Terjadi kendala saat menganalisis: $e',
       );
     }
   }

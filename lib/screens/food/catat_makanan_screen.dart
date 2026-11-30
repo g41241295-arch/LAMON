@@ -13,6 +13,7 @@ import '../../widgets/food/chip_selector.dart';
 import '../../widgets/food/other_text_field.dart';
 import '../../widgets/food/discrete_slider.dart';
 import '../../widgets/food/toggle_yes_no.dart';
+import '../../widgets/top_notification.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // State holder untuk satu tab sesi
@@ -239,24 +240,9 @@ class _CatatMakananScreenState extends State<CatatMakananScreen> {
         _existingEntries[_activeSession] = entry;
       });
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              const Icon(Icons.check_circle_rounded,
-                  color: Colors.white, size: 20),
-              const SizedBox(width: 10),
-              Text(
-                'Data ${_activeSession.label} berhasil disimpan!',
-                style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
-              ),
-            ],
-          ),
-          backgroundColor: AppColors.successGreen,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          duration: const Duration(seconds: 3),
-        ),
+      TopNotification.showSuccess(
+        context,
+        'Data ${_activeSession.label} berhasil disimpan!',
       );
 
       // Cek apakah ketiga sesi hari ini sudah lengkap
@@ -278,17 +264,9 @@ class _CatatMakananScreenState extends State<CatatMakananScreen> {
       if (!mounted) return;
       setState(() => _isSaving = false);
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            '$e',
-            style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
-          ),
-          backgroundColor: Colors.red.shade600,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          duration: const Duration(seconds: 5),
-        ),
+      TopNotification.showError(
+        context,
+        '$e',
       );
     }
   }

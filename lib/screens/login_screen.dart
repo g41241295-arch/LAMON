@@ -8,6 +8,7 @@ import '../constants/app_assets.dart';
 import '../providers/app_state.dart';
 import '../services/consultation_retention_service.dart';
 import '../auth/biometric_service.dart';
+import '../widgets/top_notification.dart';
 
 enum AuthView { welcome, login, register }
 
@@ -301,28 +302,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   void _showErrorSnackBar(String message) {
-    ScaffoldMessenger.of(context).clearSnackBars();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            const Icon(Icons.error_outline_rounded, color: Colors.white),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                message,
-                style: GoogleFonts.poppins(fontWeight: FontWeight.w600, fontSize: 13),
-              ),
-            ),
-          ],
-        ),
-        backgroundColor: const Color(0xFFD32F2F),
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        margin: const EdgeInsets.all(16),
-        duration: const Duration(seconds: 4),
-      ),
-    );
+    TopNotification.showError(context, message);
   }
 
   void _showForgotPasswordDialog() {
@@ -421,12 +401,9 @@ class _LoginScreenState extends State<LoginScreen> {
               try {
                 await FirebaseAuth.instance.sendPasswordResetEmail(email: email);
                 if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Tautan pemulihan kata sandi telah dikirim ke $email'),
-                      backgroundColor: const Color(0xFF38B249),
-                      behavior: SnackBarBehavior.floating,
-                    ),
+                  TopNotification.showSuccess(
+                    context,
+                    'Tautan pemulihan kata sandi telah dikirim ke $email',
                   );
                 }
               } catch (e) {

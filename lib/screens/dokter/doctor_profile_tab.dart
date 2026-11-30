@@ -9,6 +9,7 @@ import '../../services/doctor_service.dart';
 import '../../services/profile_photo_service.dart';
 import '../../services/fcm_service.dart';
 import '../konsultasi/widgets/doctor_avatar.dart';
+import '../../widgets/top_notification.dart';
 
 /// Tab 3: Profil Dokter (Design System Formal LAMON)
 class DoctorProfileTab extends StatefulWidget {
@@ -88,22 +89,16 @@ class _DoctorProfileTabState extends State<DoctorProfileTab> {
       );
       widget.onProfileUpdated();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Profil dokter berhasil diperbarui.'),
-            backgroundColor: DoctorTheme.successGreen,
-            behavior: SnackBarBehavior.floating,
-          ),
+        TopNotification.showSuccess(
+          context,
+          'Profil dokter berhasil diperbarui.',
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Gagal memperbarui profil: $e'),
-            backgroundColor: DoctorTheme.alertRed,
-            behavior: SnackBarBehavior.floating,
-          ),
+        TopNotification.showError(
+          context,
+          'Gagal memperbarui profil: $e',
         );
       }
     } finally {
@@ -164,12 +159,9 @@ class _DoctorProfileTabState extends State<DoctorProfileTab> {
       await FirebaseAuth.instance.signOut();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Gagal keluar: $e'),
-            backgroundColor: DoctorTheme.alertRed,
-            behavior: SnackBarBehavior.floating,
-          ),
+        TopNotification.showError(
+          context,
+          'Gagal keluar: $e',
         );
       }
     }
@@ -337,23 +329,14 @@ class _DoctorProfileTabState extends State<DoctorProfileTab> {
         _photoBase64 = null;
       });
       widget.onProfileUpdated();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Foto profil dihapus'),
-          backgroundColor: DoctorTheme.successGreen,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      TopNotification.showSuccess(context, 'Foto profil dihapus');
     } catch (e) {
       debugPrint('[DoctorProfileTab] Gagal menghapus foto: $e');
       if (mounted) {
         final message = e.toString().replaceAll('Exception: ', '').trim();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(message.isNotEmpty ? message : 'Gagal menghapus foto profil'),
-            backgroundColor: DoctorTheme.alertRed,
-            behavior: SnackBarBehavior.floating,
-          ),
+        TopNotification.showError(
+          context,
+          message.isNotEmpty ? message : 'Gagal menghapus foto profil',
         );
       }
     } finally {
@@ -375,23 +358,14 @@ class _DoctorProfileTabState extends State<DoctorProfileTab> {
         _photoBase64 = b64;
       });
       widget.onProfileUpdated();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Foto profil diperbarui'),
-          backgroundColor: DoctorTheme.successGreen,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      TopNotification.showSuccess(context, 'Foto profil diperbarui');
     } catch (e) {
       debugPrint('[DoctorProfileTab] Gagal mengganti foto: $e');
       if (mounted) {
         final message = e.toString().replaceAll('Exception: ', '').trim();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(message.isNotEmpty ? message : 'Gagal memperbarui foto profil'),
-            backgroundColor: DoctorTheme.alertRed,
-            behavior: SnackBarBehavior.floating,
-          ),
+        TopNotification.showError(
+          context,
+          message.isNotEmpty ? message : 'Gagal memperbarui foto profil',
         );
       }
     } finally {

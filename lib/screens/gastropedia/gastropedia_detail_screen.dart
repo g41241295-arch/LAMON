@@ -9,6 +9,7 @@ import '../../services/rating_monitoring_service.dart';
 import '../../widgets/app_scaffold.dart';
 import '../../widgets/gastropedia/gastropedia_accordion.dart';
 import '../../widgets/gastropedia/gastropedia_header.dart';
+import '../../widgets/top_notification.dart';
 
 class GastropediaDetailScreen extends StatelessWidget {
   final GastropediaItem item;
@@ -668,17 +669,10 @@ class _DetailRatingCardState extends State<_DetailRatingCard> {
     );
 
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Penilaian $star bintang untuk ${widget.item.name} berhasil disimpan!',
-            style: const TextStyle(fontWeight: FontWeight.w600),
-          ),
-          backgroundColor: const Color(0xFF1C4E68),
-          behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 2),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
+      TopNotification.showSuccess(
+        context,
+        'Penilaian $star bintang untuk ${widget.item.name} berhasil disimpan!',
+        duration: const Duration(seconds: 2),
       );
     }
   }

@@ -6,6 +6,7 @@ import '../constants/app_assets.dart';
 import '../widgets/app_scaffold.dart';
 import '../widgets/custom_text_field.dart';
 import '../widgets/primary_button.dart';
+import '../widgets/top_notification.dart';
 import 'login_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -114,28 +115,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
         _isLoading = false;
       });
 
-      // Tampilkan pesan sukses
-      ScaffoldMessenger.of(context).clearSnackBars();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              const Icon(Icons.check_circle_outline_rounded, color: Colors.white),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  'Registrasi berhasil! Silakan masuk dengan akun Anda.',
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-              ),
-            ],
-          ),
-          backgroundColor: const Color(0xFF2E7D32),
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          margin: const EdgeInsets.all(16),
-          duration: const Duration(seconds: 4),
-        ),
+      // Tampilkan notifikasi sukses di atas
+      TopNotification.showSuccess(
+        context,
+        'Registrasi berhasil! Silakan masuk dengan akun Anda.',
       );
 
       // User diarahkan ke Login, bukan otomatis ke Skrining
@@ -154,33 +137,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
         errorMessage = 'Format email tidak valid.';
       }
 
-      ScaffoldMessenger.of(context).clearSnackBars();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              const Icon(Icons.info_outline_rounded, color: Colors.white),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  errorMessage,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-              ),
-            ],
-          ),
-          backgroundColor: const Color(0xFFD32F2F),
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          margin: const EdgeInsets.all(16),
-          action: e.code == 'email-already-in-use' ? SnackBarAction(
-            label: 'Masuk',
-            textColor: Colors.amberAccent,
-            onPressed: () {
-              Navigator.pushReplacementNamed(context, '/login');
-            },
-          ) : null,
-        ),
+      TopNotification.showError(
+        context,
+        errorMessage,
+        actionLabel: e.code == 'email-already-in-use' ? 'Masuk' : null,
+        onActionPressed: e.code == 'email-already-in-use'
+            ? () {
+                Navigator.pushReplacementNamed(context, '/login');
+              }
+            : null,
       );
     } catch (e) {
       if (!mounted) return;

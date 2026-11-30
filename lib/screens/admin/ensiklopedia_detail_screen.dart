@@ -8,6 +8,7 @@ import '../../services/ensiklopedia_service.dart';
 import '../../utils/app_exception.dart';
 import '../../widgets/admin/admin_widgets.dart';
 import 'ensiklopedia_form_screen.dart';
+import '../../widgets/top_notification.dart';
 
 class EnsiklopediaDetailScreen extends StatefulWidget {
   final String entryId;
@@ -71,32 +72,9 @@ class _EnsiklopediaDetailScreenState extends State<EnsiklopediaDetailScreen> {
     );
 
     if (confirmed == true && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              const Icon(Icons.check_circle_outline_rounded,
-                  color: Colors.white),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'Data gastropedia "${entry.istilah}" berhasil dihapus.',
-                  style: GoogleFonts.poppins(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          backgroundColor: AppColors.textPrimary,
-          behavior: SnackBarBehavior.floating,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          margin: const EdgeInsets.all(16),
-          duration: const Duration(seconds: 3),
-        ),
+      TopNotification.showSuccess(
+        context,
+        'Data gastropedia "${entry.istilah}" berhasil dihapus.',
       );
       // Kembali ke list setelah hapus
       Navigator.of(context).pop();
@@ -104,18 +82,7 @@ class _EnsiklopediaDetailScreenState extends State<EnsiklopediaDetailScreen> {
   }
 
   void _showError(BuildContext ctx, String msg) {
-    ScaffoldMessenger.of(ctx).showSnackBar(
-      SnackBar(
-        content: Text(
-          msg,
-          style: GoogleFonts.poppins(fontSize: 13, color: Colors.white),
-        ),
-        backgroundColor: AppColors.textPrimary,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        margin: const EdgeInsets.all(16),
-      ),
-    );
+    TopNotification.showError(ctx, msg);
   }
 
   Widget _buildHeader() {

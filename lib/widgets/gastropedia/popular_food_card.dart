@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../constants/app_colors.dart';
 import '../../models/gastropedia_item_model.dart';
+import '../top_notification.dart';
 
 class PopularFoodItem {
   final String name;
@@ -78,17 +79,10 @@ class _PopularFoodCardState extends State<PopularFoodCard> {
             _currentCount;
       });
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Terima kasih! Kamu memberikan $newRating bintang untuk ${widget.item.name}.',
-            style: const TextStyle(fontWeight: FontWeight.w600),
-          ),
-          backgroundColor: const Color(0xFF1C4E68),
-          behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 2),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
+      TopNotification.showSuccess(
+        context,
+        'Terima kasih! Kamu memberikan $newRating bintang untuk ${widget.item.name}.',
+        duration: const Duration(seconds: 2),
       );
     }
   }
