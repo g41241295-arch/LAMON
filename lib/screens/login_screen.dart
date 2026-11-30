@@ -29,7 +29,6 @@ class _LoginScreenState extends State<LoginScreen> {
   String? _passwordError;
   bool _isLoginLoading = false;
   bool _obscureLoginPassword = true;
-  bool _rememberMe = true;
 
   // Controllers Register
   final _regNameController = TextEditingController();
@@ -866,51 +865,20 @@ class _LoginScreenState extends State<LoginScreen> {
 
                           const SizedBox(height: 12),
 
-                          // Row: Ingat saya & Lupa kata sandi?
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              GestureDetector(
-                                onTap: () => setState(() => _rememberMe = !_rememberMe),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    SizedBox(
-                                      width: 18,
-                                      height: 18,
-                                      child: Checkbox(
-                                        value: _rememberMe,
-                                        activeColor: const Color(0xFF276F8F),
-                                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
-                                        side: const BorderSide(color: Color(0xFFCBD5E1), width: 1.4),
-                                        onChanged: (val) => setState(() => _rememberMe = val ?? true),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      'Ingat saya',
-                                      style: GoogleFonts.poppins(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w500,
-                                        color: const Color(0xFF5A7184),
-                                      ),
-                                    ),
-                                  ],
+                          // Lupa kata sandi? (Rata Kanan)
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: GestureDetector(
+                              onTap: _showForgotPasswordDialog,
+                              child: Text(
+                                'Lupa kata sandi?',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: const Color(0xFF276F8F),
                                 ),
                               ),
-                              GestureDetector(
-                                onTap: _showForgotPasswordDialog,
-                                child: Text(
-                                  'Lupa kata sandi?',
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: const Color(0xFF276F8F),
-                                  ),
-                                ),
-                              ),
-                            ],
+                            ),
                           ),
 
                           const SizedBox(height: 22),

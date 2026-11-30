@@ -18,6 +18,19 @@ class GoogleAuthScreen extends StatefulWidget {
 
 class _GoogleAuthScreenState extends State<GoogleAuthScreen> {
   bool _isLoading = false;
+  static bool _isGoogleSignInInitialized = false;
+
+  static const String _webClientId =
+      '360000290906-hsn7ebeukuas0bq56a1avq2m00nduknr.apps.googleusercontent.com';
+
+  Future<void> _ensureGoogleSignInInitialized() async {
+    if (!_isGoogleSignInInitialized) {
+      await GoogleSignIn.instance.initialize(
+        serverClientId: _webClientId,
+      );
+      _isGoogleSignInInitialized = true;
+    }
+  }
 
   Future<void> _signInWithGoogle() async {
     setState(() {
@@ -25,28 +38,33 @@ class _GoogleAuthScreenState extends State<GoogleAuthScreen> {
     });
 
     try {
-      // Inisialisasi GoogleSignIn dengan Web Client ID
-      await GoogleSignIn.instance.initialize(
-        serverClientId: '360000290906-hsn7ebeukuas0bq56a1avq2m00nduknr.apps.googleusercontent.com',
-      );
+      // Inisialisasi GoogleSignIn hanya sekali
+      await _ensureGoogleSignInInitialized();
 
       // Trigger the authentication flow
       final googleUser = await GoogleSignIn.instance.authenticate();
 
       // Obtain the auth details from the request
       final GoogleSignInAuthentication googleAuth = googleUser.authentication;
+      final String? idToken = googleAuth.idToken;
+
+      if (idToken == null || idToken.isEmpty) {
+        throw Exception('Token ID Google tidak diperoleh.');
+      }
 
       // Create credential using idToken
       final OAuthCredential credential = GoogleAuthProvider.credential(
-        idToken: googleAuth.idToken,
+        idToken: idToken,
       );
 
       // Sign in to Firebase Auth
-      final UserCredential userCredential = await FirebaseAuth.instance.signInWithCredential(credential);
+      final UserCredential userCredential =
+          await FirebaseAuth.instance.signInWithCredential(credential);
 
       if (userCredential.user != null) {
         final uid = userCredential.user!.uid;
         final email = userCredential.user!.email ?? googleUser.email;
+
         // Simpan riwayat login ke Firestore (dibalut try-catch agar kegagalan log tidak memblokir login)
         try {
           await FirebaseFirestore.instance.collection('login_history').add({
@@ -55,11 +73,13 @@ class _GoogleAuthScreenState extends State<GoogleAuthScreen> {
             'waktu_login': Timestamp.now(),
           }).timeout(const Duration(seconds: 5));
         } catch (e) {
-          debugPrint('Gagal mencatat login history: $e');
+          debugPrint('[GoogleAuth] Gagal mencatat login history: $e');
         }
 
         bool hasCompletedScreening = false;
-        String userName = userCredential.user?.displayName ?? googleUser.displayName ?? email.split('@')[0];
+        String userName = userCredential.user?.displayName ??
+            googleUser.displayName ??
+            email.split('@')[0];
         if (userName.isNotEmpty && userName == email.split('@')[0]) {
           userName = userName[0].toUpperCase() + userName.substring(1);
         }
@@ -70,19 +90,24 @@ class _GoogleAuthScreenState extends State<GoogleAuthScreen> {
         try {
           userDoc = await userDocRef.get().timeout(const Duration(seconds: 10));
         } catch (e) {
-          debugPrint('Gagal membaca data user dari Firestore: $e');
+          debugPrint('[GoogleAuth] Gagal membaca data user dari Firestore: $e');
         }
 
-        // Jika dokumen belum ada (pengguna baru atau data belum tersimpan)
         if (userDoc == null || !userDoc.exists) {
-          await userDocRef.set({
-            'nama': userName,
-            'email': email,
-            'role': 'pengguna',
-            'tanggal_daftar': Timestamp.now(),
-            'hasCompletedScreening': false,
-          }, SetOptions(merge: true));
+          // Pengguna baru mendaftar lewat Google -> set role 'pengguna'
+          try {
+            await userDocRef.set({
+              'nama': userName,
+              'email': email,
+              'role': 'pengguna',
+              'tanggal_daftar': Timestamp.now(),
+              'hasCompletedScreening': false,
+            }, SetOptions(merge: true));
+          } catch (e) {
+            debugPrint('[GoogleAuth] Gagal membuat dokumen user di Firestore: $e');
+          }
         } else {
+          // Dokumen user sudah ada
           final data = userDoc.data();
           if (data != null) {
             final rawRole = data['role'] as String?;
@@ -90,6 +115,11 @@ class _GoogleAuthScreenState extends State<GoogleAuthScreen> {
               if (!mounted) return;
               setState(() => _isLoading = false);
               Navigator.pushNamedAndRemoveUntil(context, '/dokter', (route) => false);
+              return;
+            } else if (rawRole == 'admin') {
+              if (!mounted) return;
+              setState(() => _isLoading = false);
+              Navigator.pushNamedAndRemoveUntil(context, '/admin-dashboard', (route) => false);
               return;
             }
             hasCompletedScreening = data['hasCompletedScreening'] == true;
@@ -114,16 +144,50 @@ class _GoogleAuthScreenState extends State<GoogleAuthScreen> {
         } else {
           Navigator.pushNamedAndRemoveUntil(context, '/beranda', (route) => false);
         }
+      } else {
+        if (!mounted) return;
+        setState(() => _isLoading = false);
+        TopNotification.showError(context, 'Gagal mengautentikasi pengguna.');
       }
-    } catch (e) {
+    } on GoogleSignInException catch (e, s) {
+      debugPrint('[GoogleAuth] GoogleSignInException: code=${e.code}, desc=${e.description}\n$s');
       if (!mounted) return;
       setState(() {
         _isLoading = false;
       });
-      TopNotification.showError(
-        context,
-        'Terjadi kendala saat login dengan Google. Silakan coba kembali.',
-      );
+
+      // Pengguna membatalkan dialog pemilihan akun
+      if (e.code == GoogleSignInExceptionCode.canceled) {
+        return;
+      }
+
+      final desc = '${e.description ?? ''} ${e.code}';
+      String msg = 'Terjadi kendala saat login dengan Google.';
+      if (desc.contains('10') ||
+          desc.contains('DEVELOPER_ERROR') ||
+          desc.contains('developer_error')) {
+        msg = 'Gagal (Kode 10): SHA-1 keystore belum terdaftar di Firebase Console.';
+      }
+
+      TopNotification.showError(context, msg);
+    } catch (e, s) {
+      debugPrint('[GoogleAuth] General Exception: $e\n$s');
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+      });
+
+      final errStr = e.toString();
+      String msg = 'Terjadi kendala saat login dengan Google. Silakan coba kembali.';
+      if (errStr.contains('10') ||
+          errStr.contains('DEVELOPER_ERROR') ||
+          errStr.contains('sign_in_failed')) {
+        msg = 'Gagal (Kode 10): SHA-1 keystore belum terdaftar di Firebase Console.';
+      } else if (errStr.contains('network') || errStr.contains('Network')) {
+        msg = 'Koneksi jaringan bermasalah. Periksa internet Anda.';
+      }
+
+      TopNotification.showError(context, msg);
     }
   }
 

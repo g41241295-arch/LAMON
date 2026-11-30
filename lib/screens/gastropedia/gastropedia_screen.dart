@@ -478,27 +478,28 @@ class _GastropediaScreenState extends State<GastropediaScreen> {
                         ),
                         const SizedBox(height: 14),
 
-                        // 3 kartu kategori sejajar dalam satu baris
-                        Row(
-                          children: GastropediaCategory.values.map((category) {
-                            final isLast =
-                                category == GastropediaCategory.values.last;
-                            return Expanded(
-                              child: Padding(
-                                padding: EdgeInsets.only(right: isLast ? 0 : 10),
-                                child: CategoryItem(
-                                  category: category,
-                                  onTap: () {
-                                    Navigator.pushNamed(
-                                      context,
-                                      AppRoutes.gastropediaCategory,
-                                      arguments: category,
-                                    );
-                                  },
+                        // 3 kartu kategori sejajar dalam satu baris dengan ukuran identik
+                        IntrinsicHeight(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              for (int i = 0; i < GastropediaCategory.values.length; i++) ...[
+                                if (i > 0) const SizedBox(width: 10),
+                                Expanded(
+                                  child: CategoryItem(
+                                    category: GastropediaCategory.values[i],
+                                    onTap: () {
+                                      Navigator.pushNamed(
+                                        context,
+                                        AppRoutes.gastropediaCategory,
+                                        arguments: GastropediaCategory.values[i],
+                                      );
+                                    },
+                                  ),
                                 ),
-                              ),
-                            );
-                          }).toList(),
+                              ],
+                            ],
+                          ),
                         ),
                       ],
                     ),

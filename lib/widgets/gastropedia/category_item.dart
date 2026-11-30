@@ -143,7 +143,7 @@ class _CategoryItemState extends State<CategoryItem>
                 // ─── Baris Bawah: Label Kategori + Subtitle + Chevron Lingkaran ───
                 Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
+                    horizontal: 8,
                     vertical: 8,
                   ),
                   child: Row(

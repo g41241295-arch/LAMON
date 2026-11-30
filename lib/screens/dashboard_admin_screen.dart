@@ -496,7 +496,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(22),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
           decoration: const BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topLeft,
@@ -511,34 +511,16 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              // Teks sapaan sebelah kiri (lengkap, berimbang, & tidak kosong)
+              // Teks sapaan sebelah kiri (lengkap, proporsional, & rapi)
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // Badge Peran Administrator
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF9E652B).withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        'PANEL ADMINISTRATOR',
-                        style: GoogleFonts.poppins(
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w700,
-                          color: const Color(0xFF9E652B),
-                          letterSpacing: 0.6,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
                     Text(
                       'Halo, $_displayAdminName 👋',
                       style: GoogleFonts.poppins(
-                        fontSize: 15,
+                        fontSize: 16,
                         fontWeight: FontWeight.w800,
                         color: const Color(0xFF1C4E68),
                         letterSpacing: -0.2,
@@ -546,7 +528,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 3),
+                    const SizedBox(height: 4),
                     Text(
                       'Kelola Konten & Edukasi Lambung',
                       style: GoogleFonts.poppins(
@@ -556,50 +538,26 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         height: 1.25,
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 6),
                     Text(
                       'Pantau artikel berita, kelola data gastropedia, dan awasi evaluasi layanan secara terpadu.',
                       style: GoogleFonts.poppins(
-                        fontSize: 10.5,
+                        fontSize: 11,
                         fontWeight: FontWeight.w500,
                         color: const Color(0xFF5A7184),
                         height: 1.35,
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    // Indikator status sistem aktif
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 6,
-                          height: 6,
-                          decoration: const BoxDecoration(
-                            color: Color(0xFF22C55E),
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 5),
-                        Text(
-                          'Sistem Siap Digunakan',
-                          style: GoogleFonts.poppins(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            color: const Color(0xFF2E7D32),
-                          ),
-                        ),
-                      ],
                     ),
                   ],
                 ),
               ),
               const SizedBox(width: 14),
 
-              // Maskot sebelah kanan (proporsional 105x105)
+              // Maskot sebelah kanan (proporsional 100x100)
               Image.asset(
                 'assets/images/mascot-header.png',
-                width: 105,
-                height: 105,
+                width: 100,
+                height: 100,
                 fit: BoxFit.contain,
                 errorBuilder: (context, error, stackTrace) => const Icon(
                   Icons.shield_rounded,
@@ -655,8 +613,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     icon: Icons.newspaper_rounded,
                     count: count,
                     label: 'Artikel Berita',
-                    tagLabel: 'Publikasi',
-                    tagColor: const Color(0xFFBCE3F5),
                   );
                 },
               ),
@@ -679,8 +635,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     icon: Icons.menu_book_rounded,
                     count: count,
                     label: 'Gastropedia',
-                    tagLabel: 'Ensiklopedia',
-                    tagColor: const Color(0xFFFFE8A3),
                   );
                 },
               ),
@@ -695,8 +649,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     required IconData icon,
     required int? count,
     required String label,
-    required String tagLabel,
-    required Color tagColor,
   }) {
     return Row(
       children: [
@@ -743,7 +695,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         height: 1.1,
                       ),
                     ),
-              const SizedBox(height: 2),
+              const SizedBox(height: 3),
               Text(
                 label,
                 style: GoogleFonts.poppins(
@@ -754,22 +706,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: 4),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  tagLabel,
-                  style: GoogleFonts.poppins(
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w600,
-                    color: tagColor,
-                  ),
-                ),
               ),
             ],
           ),
@@ -823,7 +759,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           child: _QuickActionCard(
             title: 'Tambah Berita',
             subtitle: 'Tulis artikel baru',
-            badgeText: '+ Artikel',
             icon: Icons.post_add_rounded,
             iconColor: const Color(0xFF276F8F),
             iconBgColor: const Color(0xFFEBF5F9),
@@ -837,7 +772,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           child: _QuickActionCard(
             title: 'Tambah Gastropedia',
             subtitle: 'Entri edukasi baru',
-            badgeText: '+ Edukasi',
             icon: Icons.bookmark_add_outlined,
             iconColor: const Color(0xFF9E652B),
             iconBgColor: const Color(0xFFFFF8E7),
@@ -1163,7 +1097,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 class _QuickActionCard extends StatelessWidget {
   final String title;
   final String subtitle;
-  final String badgeText;
   final IconData icon;
   final Color iconColor;
   final Color iconBgColor;
@@ -1172,7 +1105,6 @@ class _QuickActionCard extends StatelessWidget {
   const _QuickActionCard({
     required this.title,
     required this.subtitle,
-    required this.badgeText,
     required this.icon,
     required this.iconColor,
     required this.iconBgColor,
@@ -1206,37 +1138,17 @@ class _QuickActionCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Baris atas: Icon tunggal di kiri & Badge kecil di kanan
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(
-                      color: iconBgColor,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Center(
-                      child: Icon(icon, size: 20, color: iconColor),
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: iconBgColor,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      badgeText,
-                      style: GoogleFonts.poppins(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        color: iconColor,
-                      ),
-                    ),
-                  ),
-                ],
+              // Icon tunggal di kiri
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: iconBgColor,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Center(
+                  child: Icon(icon, size: 20, color: iconColor),
+                ),
               ),
               const SizedBox(height: 12),
               // Judul & subjudul
