@@ -367,8 +367,8 @@ class GastropediaData {
       id: 'salad-sayur-segar',
       name: 'Salad Sayur Segar',
       category: GastropediaCategory.makanan,
-      imageAsset:
-          'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=200',
+      imageAsset: 'assets/images/gastropedia/salad_sayur_segar.jpg',
+      isRecommended: true,
       calories: 55,
       protein: 2.2,
       carbs: 7.0,
@@ -390,17 +390,17 @@ class GastropediaData {
     ),
     const GastropediaItem(
       id: 'sup-ayam-diet',
-      name: 'Sup Ayam Diet',
+      name: 'Sup Ayam Segar',
       category: GastropediaCategory.makanan,
-      imageAsset:
-          'https://images.unsplash.com/photo-1547592166-23ac45744acd?w=200',
+      imageAsset: 'assets/images/gastropedia/sup_ayam_segar.jpg',
+      isRecommended: true,
       calories: 78,
       protein: 9.5,
       carbs: 4.8,
       fat: 2.4,
       servingUnit: 'per 100g',
       deskripsi:
-          'Sup Ayam Diet diracik dari potongan dada ayam rebus tanpa kulit, wortel empuk, labu siam, dan kaldu bening gurih tanpa bumbu merica tajam atau santan. Sangat lembut dan hangat di perut, menjadi pilihan terbaik untuk meredakan rasa perih saat maag kambuh atau GERD.',
+          'Sup Ayam Segar diracik dari potongan dada ayam rebus tanpa kulit, wortel empuk, labu siam, dan kaldu bening gurih tanpa bumbu merica tajam atau santan. Sangat lembut dan hangat di perut, menjadi pilihan terbaik untuk meredakan rasa perih saat maag kambuh atau GERD.',
       manfaat: [
         '1. Meredakan ketegangan dan kram perut\nKuah kaldu ayam hangat memberikan efek relaksasi pada sfingter esofagus bagian bawah.',
         '2. Sumber protein pemulih mukosa\nProtein tinggi tanpa lemak dari dada ayam mempercepat regenerasi sel lambung yang meradang.',
@@ -561,8 +561,8 @@ class GastropediaData {
       id: 'smoothie-bowl-buah-naga',
       name: 'Smoothie Bowl Buah Naga',
       category: GastropediaCategory.buah,
-      imageAsset:
-          'https://images.unsplash.com/photo-1496412705862-e0088f16f791?w=200',
+      imageAsset: 'assets/images/gastropedia/smoothie_bowl_buah_naga.jpg',
+      isRecommended: true,
       calories: 72,
       protein: 2.1,
       carbs: 14.5,

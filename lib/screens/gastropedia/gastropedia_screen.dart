@@ -50,8 +50,7 @@ class _GastropediaScreenState extends State<GastropediaScreen> {
           id: 'salad-sayur-segar',
           name: 'Salad Sayur Segar',
           category: GastropediaCategory.makanan,
-          imageAsset:
-              'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=200',
+          imageAsset: 'assets/images/gastropedia/salad_sayur_segar.jpg',
           calories: 55,
           protein: 2.2,
           carbs: 7.0,
@@ -75,10 +74,9 @@ class _GastropediaScreenState extends State<GastropediaScreen> {
     final supItem = GastropediaData.getById('sup-ayam-diet') ??
         const GastropediaItem(
           id: 'sup-ayam-diet',
-          name: 'Sup Ayam Diet',
+          name: 'Sup Ayam Segar',
           category: GastropediaCategory.makanan,
-          imageAsset:
-              'https://images.unsplash.com/photo-1547592166-23ac45744acd?w=200',
+          imageAsset: 'assets/images/gastropedia/sup_ayam_segar.jpg',
           calories: 78,
           protein: 9.5,
           carbs: 4.8,
@@ -104,8 +102,7 @@ class _GastropediaScreenState extends State<GastropediaScreen> {
           id: 'smoothie-bowl-buah-naga',
           name: 'Smoothie Bowl Buah Naga',
           category: GastropediaCategory.buah,
-          imageAsset:
-              'https://images.unsplash.com/photo-1496412705862-e0088f16f791?w=200',
+          imageAsset: 'assets/images/gastropedia/smoothie_bowl_buah_naga.jpg',
           calories: 72,
           protein: 2.1,
           carbs: 14.5,
