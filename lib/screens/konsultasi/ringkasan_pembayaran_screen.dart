@@ -515,17 +515,14 @@ class _RingkasanPembayaranScreenState extends State<RingkasanPembayaranScreen> {
         snapResult = await PaymentService.instance.createTransaction(
           consultationId: consultationId,
         );
-
-        if (snapResult.redirectUrl.isNotEmpty) {
-          // Buka halaman pembayaran Snap di In-App Browser
-          await PaymentService.instance.openSnapPaymentUrl(snapResult.redirectUrl);
-        }
       } catch (err) {
         debugPrint('[RingkasanPembayaran] Catatan Snap: $err');
       }
 
       if (mounted) {
-        nav.pushNamed(
+        // Navigasi ke Layar Status Pembayaran (Virtual Account)
+        // Pengguna akan menekan tombol "Buka Halaman Pembayaran" sendiri secara manual
+        nav.pushReplacementNamed(
           '/konsultasi/virtual-account/$consultationId',
           arguments: {
             'consultationId': consultationId,

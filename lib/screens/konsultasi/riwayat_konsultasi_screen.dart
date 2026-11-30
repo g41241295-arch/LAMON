@@ -636,6 +636,7 @@ class _RiwayatKonsultasiScreenState extends State<RiwayatKonsultasiScreen> {
   /// 5. Kartu Konsultasi: Sedang Berlangsung
   Widget _buildOngoingCard(BuildContext context, ConsultationModel item) {
     final isWaiting = item.isWaiting;
+    final isUnpaid = !item.isPaid;
 
     void openLiveChat() {
       Navigator.push(
@@ -649,6 +650,13 @@ class _RiwayatKonsultasiScreenState extends State<RiwayatKonsultasiScreen> {
             readOnly: false,
           ),
         ),
+      );
+    }
+
+    void openPayment() {
+      Navigator.pushNamed(
+        context,
+        '/konsultasi/virtual-account/${item.id}',
       );
     }
 
@@ -670,7 +678,7 @@ class _RiwayatKonsultasiScreenState extends State<RiwayatKonsultasiScreen> {
         borderRadius: BorderRadius.circular(20),
         child: InkWell(
           borderRadius: BorderRadius.circular(20),
-          onTap: openLiveChat,
+          onTap: isUnpaid ? openPayment : openLiveChat,
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -688,21 +696,27 @@ class _RiwayatKonsultasiScreenState extends State<RiwayatKonsultasiScreen> {
                           width: 7,
                           height: 7,
                           decoration: BoxDecoration(
-                            color: isWaiting
-                                ? ConsultationTheme.orange
-                                : ConsultationTheme.greenDot,
+                            color: isUnpaid
+                                ? const Color(0xFFE0913A)
+                                : (isWaiting
+                                    ? ConsultationTheme.orange
+                                    : ConsultationTheme.greenDot),
                             shape: BoxShape.circle,
                           ),
                         ),
                         const SizedBox(width: 5),
                         Text(
-                          isWaiting ? 'Menunggu Konfirmasi' : 'Berlangsung',
+                          isUnpaid
+                              ? 'Menunggu Pembayaran'
+                              : (isWaiting ? 'Menunggu Konfirmasi' : 'Berlangsung'),
                           style: GoogleFonts.poppins(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w600,
-                            color: isWaiting
+                            color: isUnpaid
                                 ? const Color(0xFFB5651D)
-                                : ConsultationTheme.green,
+                                : (isWaiting
+                                    ? const Color(0xFFB5651D)
+                                    : ConsultationTheme.green),
                           ),
                         ),
                       ],
@@ -896,29 +910,54 @@ class _RiwayatKonsultasiScreenState extends State<RiwayatKonsultasiScreen> {
                       )
                     else
                       const SizedBox.shrink(),
-                    ElevatedButton.icon(
-                      onPressed: openLiveChat,
-                      icon: const Icon(Icons.chat_bubble_rounded,
-                          size: 15, color: Colors.white),
-                      label: Text(
-                        'Buka Chat',
-                        style: GoogleFonts.poppins(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white,
+                    if (isUnpaid)
+                      ElevatedButton.icon(
+                        onPressed: openPayment,
+                        icon: const Icon(Icons.payment_rounded,
+                            size: 15, color: Colors.white),
+                        label: Text(
+                          'Selesaikan Bayar',
+                          style: GoogleFonts.poppins(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
+                          ),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFFE0913A),
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 10),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                      )
+                    else
+                      ElevatedButton.icon(
+                        onPressed: openLiveChat,
+                        icon: const Icon(Icons.chat_bubble_rounded,
+                            size: 15, color: Colors.white),
+                        label: Text(
+                          'Buka Chat',
+                          style: GoogleFonts.poppins(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
+                          ),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: ConsultationTheme.primary,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 18, vertical: 10),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
                         ),
                       ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: ConsultationTheme.primary,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 18, vertical: 10),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                    ),
                   ],
                 ),
               ],

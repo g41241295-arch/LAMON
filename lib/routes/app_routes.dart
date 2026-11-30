@@ -208,8 +208,14 @@ class AppRoutes {
         uri.pathSegments[0] == 'konsultasi' &&
         uri.pathSegments[1] == 'payment-success') {
       final consultationId = uri.pathSegments[2];
+      final initialConsultation = settings.arguments is ConsultationModel
+          ? settings.arguments as ConsultationModel
+          : null;
       return _createSmoothRoute(
-        PaymentSuccessScreen(consultationId: consultationId),
+        PaymentSuccessScreen(
+          consultationId: consultationId,
+          initialConsultation: initialConsultation,
+        ),
         settings: settings,
         isFadeOnly: true,
       );
