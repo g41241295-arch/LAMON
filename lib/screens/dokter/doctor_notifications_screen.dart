@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../constants/app_colors.dart';
 import '../../constants/doctor_theme.dart';
 import '../../constants/practice_slot_constants.dart';
 import '../../models/consultation_model.dart';
@@ -91,73 +92,185 @@ class _DoctorNotificationsScreenState extends State<DoctorNotificationsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: DoctorTheme.scaffoldBg,
-      body: SafeArea(
-        child: StreamBuilder<List<ConsultationModel>>(
-          stream: _doctorService.watchDoctorConsultations(widget.doctorId),
-          initialData: widget.initialConsultations,
-          builder: (context, snapshot) {
-            final consultations = snapshot.data ?? widget.initialConsultations ?? [];
-            final items = _buildNotificationItems(consultations);
-
-            final unreadItems = items
-                .where((item) => !item.isAlwaysPrevious && !_readNotifIds.contains(item.id))
-                .toList();
-            final previousItems = items
-                .where((item) => item.isAlwaysPrevious || _readNotifIds.contains(item.id))
-                .toList();
-
-            return Column(
-              children: [
-                _buildHeader(context, items, unreadItems.isNotEmpty),
-                Expanded(
-                  child: items.isEmpty
-                      ? _buildEmptyState()
-                      : ListView(
-                          physics: const BouncingScrollPhysics(),
-                          padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
-                          children: [
-                            if (unreadItems.isNotEmpty) ...[
-                              Padding(
-                                padding: const EdgeInsets.only(left: 4, bottom: 10),
-                                child: Text(
-                                  'Baru',
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
-                                    color: DoctorTheme.primaryText,
-                                  ),
-                                ),
-                              ),
-                              ...unreadItems.map((item) => Padding(
-                                    padding: const EdgeInsets.only(bottom: 12),
-                                    child: _buildNotificationCard(context, item, isUnread: true),
-                                  )),
-                              const SizedBox(height: 10),
-                            ],
-                            if (previousItems.isNotEmpty) ...[
-                              Padding(
-                                padding: const EdgeInsets.only(left: 4, top: 4, bottom: 10),
-                                child: Text(
-                                  'Sebelumnya',
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
-                                    color: DoctorTheme.secondaryText,
-                                  ),
-                                ),
-                              ),
-                              ...previousItems.map((item) => Padding(
-                                    padding: const EdgeInsets.only(bottom: 12),
-                                    child: _buildNotificationCard(context, item, isUnread: false),
-                                  )),
-                            ],
-                          ],
+      backgroundColor: AppColors.bgGradientTop,
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              AppColors.bgGradientTop,
+              AppColors.bgGradientMiddle,
+              AppColors.bgGradientBottom,
+            ],
+          ),
+        ),
+        child: SafeArea(
+          child: StreamBuilder<List<ConsultationModel>>(
+            stream: _doctorService.watchDoctorConsultations(widget.doctorId),
+            initialData: widget.initialConsultations,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting &&
+                  !snapshot.hasData &&
+                  widget.initialConsultations == null) {
+                return Column(
+                  children: [
+                    _buildHeader(context, const [], false),
+                    const Expanded(
+                      child: Center(
+                        child: CircularProgressIndicator(
+                          color: AppColors.textPrimary,
+                          strokeWidth: 2.5,
                         ),
-                ),
-              ],
-            );
-          },
+                      ),
+                    ),
+                  ],
+                );
+              }
+
+              if (snapshot.hasError) {
+                return Column(
+                  children: [
+                    _buildHeader(context, const [], false),
+                    Expanded(child: _buildErrorState()),
+                  ],
+                );
+              }
+
+              final consultations =
+                  snapshot.data ?? widget.initialConsultations ?? [];
+              final items = _buildNotificationItems(consultations);
+
+              final unreadItems = items
+                  .where((item) =>
+                      !item.isAlwaysPrevious && !_readNotifIds.contains(item.id))
+                  .toList();
+              final previousItems = items
+                  .where((item) =>
+                      item.isAlwaysPrevious || _readNotifIds.contains(item.id))
+                  .toList();
+              final hasUnread = unreadItems.isNotEmpty;
+
+              return Column(
+                children: [
+                  _buildHeader(context, items, hasUnread),
+                  if (items.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            hasUnread
+                                ? '${unreadItems.length} belum dibaca'
+                                : 'Semua notifikasi sudah dibaca',
+                            style: GoogleFonts.poppins(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: hasUnread
+                                  ? AppColors.textPrimary
+                                  : AppColors.textSecondary,
+                            ),
+                          ),
+                          TextButton.icon(
+                            onPressed:
+                                hasUnread ? () => _markAllAsRead(items) : null,
+                            style: TextButton.styleFrom(
+                              foregroundColor: AppColors.textPrimary,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            icon: Icon(
+                              Icons.done_all_rounded,
+                              size: 16,
+                              color: hasUnread
+                                  ? AppColors.textPrimary
+                                  : AppColors.textSecondary
+                                      .withValues(alpha: 0.5),
+                            ),
+                            label: Text(
+                              'Tandai dibaca',
+                              style: GoogleFonts.poppins(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: hasUnread
+                                    ? AppColors.textPrimary
+                                    : AppColors.textSecondary
+                                        .withValues(alpha: 0.5),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  Expanded(
+                    child: items.isEmpty
+                        ? _buildEmptyState()
+                        : ListView(
+                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+                            children: [
+                              if (unreadItems.isNotEmpty) ...[
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                      bottom: 10, left: 2),
+                                  child: Text(
+                                    'Baru',
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                  ),
+                                ),
+                                for (int i = 0; i < unreadItems.length; i++) ...[
+                                  _buildNotificationCard(
+                                    context,
+                                    unreadItems[i],
+                                    isUnread: true,
+                                  ),
+                                  if (i < unreadItems.length - 1)
+                                    const SizedBox(height: 12),
+                                ],
+                              ],
+                              if (unreadItems.isNotEmpty &&
+                                  previousItems.isNotEmpty)
+                                const SizedBox(height: 20),
+                              if (previousItems.isNotEmpty) ...[
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                      bottom: 10, left: 2),
+                                  child: Text(
+                                    'Sebelumnya',
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                  ),
+                                ),
+                                for (int i = 0;
+                                    i < previousItems.length;
+                                    i++) ...[
+                                  _buildNotificationCard(
+                                    context,
+                                    previousItems[i],
+                                    isUnread: false,
+                                  ),
+                                  if (i < previousItems.length - 1)
+                                    const SizedBox(height: 12),
+                                ],
+                              ],
+                            ],
+                          ),
+                  ),
+                ],
+              );
+            },
+          ),
         ),
       ),
     );
@@ -168,66 +281,78 @@ class _DoctorNotificationsScreenState extends State<DoctorNotificationsScreen> {
     List<_DoctorNotificationItem> allItems,
     bool hasUnread,
   ) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-      decoration: const BoxDecoration(
-        color: DoctorTheme.scaffoldBg,
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
+          // Tombol Kembali (bulat putih, sama dengan Notifikasi Admin)
           InkWell(
-            onTap: () => Navigator.pop(context),
+            onTap: () => Navigator.of(context).pop(),
             borderRadius: BorderRadius.circular(24),
             child: Container(
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: AppColors.surfaceCard,
                 shape: BoxShape.circle,
-                border: Border.all(
-                  color: const Color(0xFFD6E2E8),
-                  width: 1.2,
-                ),
+                border: Border.all(color: AppColors.softBlue, width: 1.2),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.04),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
+                    color: Colors.black.withValues(alpha: 0.05),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
                   ),
                 ],
               ),
-              child: const Icon(
-                Icons.arrow_back_rounded,
-                color: Color(0xFF1C4E68),
-                size: 22,
+              child: const Center(
+                child: Icon(
+                  Icons.arrow_back_rounded,
+                  color: AppColors.textPrimary,
+                  size: 22,
+                ),
               ),
             ),
           ),
-          const SizedBox(width: 14),
-          Text(
-            'Notifikasi',
-            style: GoogleFonts.poppins(
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
-              color: DoctorTheme.primaryText,
-            ),
-          ),
-          const Spacer(),
-          if (allItems.isNotEmpty)
-            GestureDetector(
-              onTap: hasUnread ? () => _markAllAsRead(allItems) : null,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+
+          // Pill Judul: sama persis dengan Notifikasi Admin
+          Expanded(
+            child: Center(
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF7D6),
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(
+                    color: const Color(0xFFE8D7A5),
+                    width: 1.2,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.04),
+                      blurRadius: 6,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
                 child: Text(
-                  'Tandai dibaca',
+                  'Notifikasi',
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.poppins(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: hasUnread ? DoctorTheme.primaryLight : DoctorTheme.neutralGray,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF1C4E68),
                   ),
                 ),
               ),
             ),
+          ),
+
+          // Penyeimbang kanan agar pill tetap berada tepat di tengah
+          const SizedBox(width: 40, height: 40),
         ],
       ),
     );
@@ -238,125 +363,133 @@ class _DoctorNotificationsScreenState extends State<DoctorNotificationsScreen> {
     _DoctorNotificationItem item, {
     required bool isUnread,
   }) {
-    return Container(
-      decoration: DoctorTheme.cardDecoration(
-        color: Colors.white,
-        borderRadius: 24,
-        borderColor: DoctorTheme.cardBorder,
-        borderWidth: 1.2,
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(24),
-          onTap: () {
-            _markSingleAsRead(item.id);
-            item.onTap?.call();
-          },
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                // Kotak Ikon Pastel 58x58 Radius 18
-                Container(
-                  width: 58,
-                  height: 58,
-                  decoration: BoxDecoration(
-                    color: item.iconBgColor,
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  child: Icon(
-                    item.icon,
-                    size: 26,
-                    color: item.iconColor,
-                  ),
+    final Color borderColor = isUnread
+        ? AppColors.softBlue
+        : AppColors.softBlue.withValues(alpha: 0.7);
+
+    return GestureDetector(
+      onTap: () {
+        _markSingleAsRead(item.id);
+        item.onTap?.call();
+      },
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppColors.surfaceCard,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: borderColor,
+            width: isUnread ? 1.4 : 1.0,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.05),
+              blurRadius: 10,
+              offset: const Offset(0, 3),
+            ),
+          ],
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Kiri: Lingkaran Ikon 42x42 berlatar softBlue dengan ikon textPrimary
+            Container(
+              width: 42,
+              height: 42,
+              decoration: const BoxDecoration(
+                color: AppColors.softBlue,
+                shape: BoxShape.circle,
+              ),
+              child: Center(
+                child: Icon(
+                  item.icon,
+                  size: 21,
+                  color: AppColors.textPrimary,
                 ),
-                const SizedBox(width: 14),
+              ),
+            ),
+            const SizedBox(width: 12),
 
-                // Konten Tengah
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // Chip Kategori
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: item.chipBgColor,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          item.categoryLabel,
-                          style: GoogleFonts.poppins(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: item.chipTextColor,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-
-                      // Judul
-                      Text(
-                        item.title,
-                        style: GoogleFonts.poppins(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: DoctorTheme.primaryText,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 3),
-
-                      // Subteks
-                      Text(
-                        item.subtitle,
-                        style: GoogleFonts.poppins(
-                          fontSize: 12,
-                          color: DoctorTheme.secondaryText,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(width: 10),
-
-                // Waktu & Titik Oranye
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      item.timeString,
+            // Tengah: Chip jenis seragam + Judul + Keterangan
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 5),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2.5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.softBlue,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      item.categoryLabel,
                       style: GoogleFonts.poppins(
-                        fontSize: 12,
-                        color: DoctorTheme.secondaryText,
-                        fontWeight: FontWeight.w500,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    if (isUnread)
-                      Container(
-                        width: 9,
-                        height: 9,
-                        decoration: const BoxDecoration(
-                          color: DoctorTheme.notifOrange,
-                          shape: BoxShape.circle,
-                        ),
-                      )
-                    else
-                      const SizedBox(height: 9),
-                  ],
+                  ),
+                  Text(
+                    item.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.poppins(
+                      fontSize: 13.5,
+                      fontWeight: isUnread ? FontWeight.w700 : FontWeight.w600,
+                      color: AppColors.textPrimary,
+                      height: 1.35,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    item.subtitle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.poppins(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w400,
+                      color: AppColors.textSecondary,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+
+            // Kanan: Waktu (12sp) + Penanda belum dibaca
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  item.timeString,
+                  style: GoogleFonts.poppins(
+                    fontSize: 12,
+                    fontWeight: isUnread ? FontWeight.w600 : FontWeight.w400,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
+                if (isUnread) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: const BoxDecoration(
+                      color: AppColors.textPrimary,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ],
               ],
             ),
-          ),
+          ],
         ),
       ),
     );
@@ -365,43 +498,96 @@ class _DoctorNotificationsScreenState extends State<DoctorNotificationsScreen> {
   Widget _buildEmptyState() {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 72,
-              height: 72,
-              decoration: const BoxDecoration(
-                color: Color(0xFFDCEBF3),
-                shape: BoxShape.circle,
+        padding: const EdgeInsets.all(24),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 36),
+          decoration: BoxDecoration(
+            color: AppColors.surfaceCard,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.softBlue, width: 1.2),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.05),
+                blurRadius: 10,
+                offset: const Offset(0, 3),
               ),
-              child: const Icon(
-                Icons.notifications_none_rounded,
-                size: 36,
-                color: DoctorTheme.primary,
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 54,
+                height: 54,
+                decoration: const BoxDecoration(
+                  color: AppColors.softBlue,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.notifications_none_rounded,
+                  size: 28,
+                  color: AppColors.textPrimary,
+                ),
               ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Belum ada notifikasi',
-              style: GoogleFonts.poppins(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: DoctorTheme.primaryText,
+              const SizedBox(height: 14),
+              Text(
+                'Belum ada notifikasi',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.poppins(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
               ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Semua pesan, permintaan konsultasi, dan jadwal praktik Anda akan muncul di sini.',
-              textAlign: TextAlign.center,
-              style: GoogleFonts.poppins(
-                fontSize: 12.5,
-                color: DoctorTheme.secondaryText,
-                height: 1.4,
+              const SizedBox(height: 4),
+              Text(
+                'Semua pesan, permintaan konsultasi, dan jadwal praktik Anda akan muncul di sini.',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.poppins(
+                  fontSize: 12.5,
+                  color: AppColors.textSecondary,
+                  height: 1.4,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildErrorState() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: AppColors.surfaceCard,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.softBlue, width: 1.2),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.info_outline_rounded,
+                size: 32,
+                color: AppColors.textPrimary,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Gagal memuat notifikasi',
+                style: GoogleFonts.poppins(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
