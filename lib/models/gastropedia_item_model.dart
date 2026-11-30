@@ -89,7 +89,15 @@ class GastropediaItem {
     final stat = GastropediaData.getById(doc.id);
 
     String img = data['imageAsset']?.toString() ?? data['imageUrl']?.toString() ?? '';
-    if (img.isEmpty) {
+    if (img.contains('Makanan.jpg')) {
+      img = 'assets/images/gastropedia/cat_makanan.jpg';
+    } else if (img.contains('Buah-Buahan.jpg')) {
+      img = 'assets/images/gastropedia/cat_buah.jpg';
+    } else if (img.contains('Sayuran.jpg')) {
+      img = 'assets/images/gastropedia/cat_sayuran.jpg';
+    }
+
+    if (img.isEmpty || (stat != null && img.startsWith('http'))) {
       // Fallback ke gambar lokal jika ID cocok dengan data statis
       if (stat != null) {
         img = stat.imageAsset;
@@ -275,7 +283,7 @@ class GastropediaData {
       id: 'salad',
       name: 'Salad',
       category: GastropediaCategory.makanan,
-      imageAsset: 'assets/images/gastropedia/salad.jpg',
+      imageAsset: 'assets/images/gastropedia/salad_sayur_segar.jpg',
       calories: 42,
       protein: 1.5,
       carbs: 6.0,
@@ -321,7 +329,7 @@ class GastropediaData {
       id: 'sop-ayam',
       name: 'Sop Ayam',
       category: GastropediaCategory.makanan,
-      imageAsset: 'assets/images/gastropedia/sop_ayam.jpg',
+      imageAsset: 'assets/images/gastropedia/sup_ayam_segar.jpg',
       calories: 58,
       protein: 5.2,
       carbs: 5.0,

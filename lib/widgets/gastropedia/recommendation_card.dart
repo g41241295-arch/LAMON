@@ -88,13 +88,19 @@ class _RecommendationCardState extends State<RecommendationCard>
   }
 
   Widget _buildFallback() {
-    return Container(
-      color: const Color(0xFFF2F6F8),
-      child: const Center(
-        child: Icon(
-          Icons.restaurant_rounded,
-          size: 36,
-          color: Color(0xFF8BA7B8),
+    return Image.asset(
+      widget.item.category.thumbnailAsset,
+      fit: BoxFit.cover,
+      width: double.infinity,
+      height: double.infinity,
+      errorBuilder: (_, _, _) => Container(
+        color: const Color(0xFFF2F6F8),
+        child: const Center(
+          child: Icon(
+            Icons.restaurant_rounded,
+            size: 36,
+            color: Color(0xFF8BA7B8),
+          ),
         ),
       ),
     );

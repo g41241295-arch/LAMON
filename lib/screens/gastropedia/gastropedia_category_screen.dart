@@ -146,33 +146,35 @@ class GastropediaCategoryScreen extends StatelessWidget {
                                   );
                                 }
                               } catch (_) {}
+                              Widget buildFallback() {
+                                return Image.asset(
+                                  item.category.thumbnailAsset,
+                                  fit: BoxFit.cover,
+                                  width: double.infinity,
+                                  errorBuilder: (_, _, _) => Container(
+                                    color: const Color(0xFFEBF3F8),
+                                    child: const Icon(
+                                      Icons.restaurant_rounded,
+                                      color: Color(0xFF639BC6),
+                                      size: 36,
+                                    ),
+                                  ),
+                                );
+                              }
+
                               if (item.imageAsset.startsWith('http')) {
                                 return Image.network(
                                   item.imageAsset,
                                   fit: BoxFit.cover,
                                   width: double.infinity,
-                                  errorBuilder: (_, _, _) => Container(
-                                      color: const Color(0xFFEBF3F8),
-                                      child: const Icon(
-                                        Icons.restaurant_rounded,
-                                        color: Color(0xFF639BC6),
-                                        size: 36,
-                                      ),
-                                    ),
+                                  errorBuilder: (_, _, _) => buildFallback(),
                                 );
                               }
                               return Image.asset(
                                 item.imageAsset,
                                 fit: BoxFit.cover,
                                 width: double.infinity,
-                                errorBuilder: (_, _, _) => Container(
-                                      color: const Color(0xFFEBF3F8),
-                                      child: const Icon(
-                                        Icons.restaurant_rounded,
-                                        color: Color(0xFF639BC6),
-                                        size: 36,
-                                      ),
-                                    ),
+                                errorBuilder: (_, _, _) => buildFallback(),
                               );
                             })(),
                           ),
