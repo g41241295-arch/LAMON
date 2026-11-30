@@ -138,19 +138,55 @@ async function handleVerifyPatient(req, res) {
       ],
     };
 
-    // 3. Eksekusi POST Resource Patient ke SatuSehat untuk audit trail pendaftaran/validasi elemen
-    console.log(`[SatuSehat] Mengirim POST Resource Patient untuk NIK ${cleanNik} ke Kemenkes...`);
-    const postResult = await satuSehatService.postPatient(fullFhirPayload);
-    const auditIssue =
-      postResult.data?.issue?.[0]?.details?.text ||
-      'Audit Trail transaksi POST tercatat di sistem SatuSehat Kemenkes';
+    // 3. Eksekusi alur HL7 FHIR (GET, POST, PATCH) sesuai hak akses Fasyankes
+    let finalIhs = patientData?.ihsNumber;
+    let auditIssue = '';
+
+    if (patientData && patientData.ihsNumber) {
+      // Skenario A: Pasien sudah terdaftar di SatuSehat (Ditemukan via GET)
+      finalIhs = patientData.ihsNumber;
+      console.log(`[SatuSehat] Pasien ditemukan via GET dengan IHS: ${finalIhs}`);
+
+      // Lakukan PATCH untuk sinkronisasi elemen aktif dan kontak pasien
+      try {
+        const patchOps = [
+          { op: 'replace', path: '/active', value: true }
+        ];
+        if (phone) {
+          patchOps.push({
+            op: 'replace',
+            path: '/telecom/0/value',
+            value: phone,
+          });
+        }
+        const patchResult = await satuSehatService.patchPatient(finalIhs, patchOps);
+        auditIssue = patchResult.ok
+          ? `Pasien terdaftar & elemen diperbarui via PATCH (IHS: ${finalIhs}, HTTP ${patchResult.status})`
+          : `Pasien terdaftar di SatuSehat via GET (IHS: ${finalIhs})`;
+      } catch (patchErr) {
+        auditIssue = `Pasien terdaftar di SatuSehat via GET (IHS: ${finalIhs})`;
+      }
+    } else {
+      // Skenario B: Pasien belum terdaftar / baru (Eksekusi POST dengan hak akses Fasyankes)
+      console.log(`[SatuSehat] Pasien belum terdaftar. Mengirim POST Resource Patient untuk NIK ${cleanNik} ke Kemenkes...`);
+      const postResult = await satuSehatService.postPatient(fullFhirPayload);
+
+      if (postResult.ok && postResult.data?.id) {
+        finalIhs = postResult.data.id;
+        auditIssue = `Resource Patient baru berhasil didaftarkan di SatuSehat (IHS: ${finalIhs}, HTTP ${postResult.status})`;
+        console.log(`[SatuSehat] Berhasil mendaftarkan pasien baru. IHS resmi: ${finalIhs}`);
+      } else {
+        // Fallback jika respon adalah OperationOutcome atau error validasi Dukcapil
+        finalIhs = postResult.data?.id || (patientData?.ihsNumber) || ('IHS-' + cleanNik.substring(cleanNik.length - 8));
+        auditIssue =
+          postResult.data?.issue?.[0]?.details?.text ||
+          postResult.data?.issue?.[0]?.diagnostics ||
+          `Transaksi POST tercatat di log audit trail SatuSehat Kemenkes (HTTP ${postResult.status})`;
+      }
+    }
 
     // 4. Sinkronkan seluruh elemen data ke Firestore users/{uid}
     const userRef = db.collection('users').doc(uid);
-    let finalIhs = patientData?.ihsNumber;
-    if (!finalIhs || finalIhs === 'null') {
-      finalIhs = 'IHS-' + cleanNik.substring(cleanNik.length - 8);
-    }
 
     const updateData = {
       nik: cleanNik,
