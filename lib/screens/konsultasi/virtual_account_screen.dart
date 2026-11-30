@@ -394,9 +394,16 @@ class _VirtualAccountScreenState extends State<VirtualAccountScreen>
 
     return AppScaffold(
       backgroundGradient: AppColors.pageGradient,
-      appBar: const ConsultationHeader(
+      appBar: ConsultationHeader(
         title: 'Status Pembayaran',
         isYellowPill: true,
+        rightAction: RoundHeaderAction(
+          icon: Icons.science_outlined,
+          tooltip: 'Buka Simulator Midtrans',
+          onTap: () {
+            PaymentService.instance.openExternalUrl('https://simulator.sandbox.midtrans.com/');
+          },
+        ),
       ),
       bottomNavigationBar:
           c != null ? SafeArea(top: false, child: _buildBottomBar(context, c)) : null,
@@ -443,51 +450,10 @@ class _VirtualAccountScreenState extends State<VirtualAccountScreen>
 
                       // ── 3. Kartu Fokus Transaksi & Aksi Bayar ────────────────────
                       _buildTransactionCard(c),
-                      const SizedBox(height: 14),
-
-                      // ── Panduan Alur Pembayaran Midtrans ──
-                      if (!c.isPaid && !_isExpired && !c.isExpired && !c.isPaymentFailed) ...[
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF0F7FB),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: const Color(0xFFBCE0F0), width: 1),
-                          ),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Icon(
-                                Icons.info_outline_rounded,
-                                size: 18,
-                                color: ConsultationTheme.primary,
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  'Setelah menyelesaikan pembayaran di halaman web Midtrans, tutup browser dan klik tombol "Pembayaran Selesai" di bawah untuk verifikasi.',
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 12,
-                                    color: ConsultationTheme.primary,
-                                    height: 1.45,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                      ],
+                      const SizedBox(height: 16),
 
                       // ── 4. Kartu "Detail Pembayaran" ────────────────────────────
                       _buildDetailPembayaranCard(c),
-
-                      // ── 5. Panduan Uji Coba Sandbox Midtrans (Bebas Biaya) ──
-                      if (!c.isPaid && !_isExpired && !c.isExpired && !c.isPaymentFailed) ...[
-                        const SizedBox(height: 16),
-                        _buildSandboxGuideCard(c),
-                      ],
                     ],
                   ),
                 ),
@@ -752,7 +718,7 @@ class _VirtualAccountScreenState extends State<VirtualAccountScreen>
           const SizedBox(height: 16),
 
           // Tombol Aksi Buka Halaman Bayar jika masih pending
-          if (!c.isPaid && !_isExpired && !c.isExpired && !c.isPaymentFailed) ...[
+          if (!c.isPaid && !_isExpired && !c.isExpired && !c.isPaymentFailed)
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
@@ -785,30 +751,6 @@ class _VirtualAccountScreenState extends State<VirtualAccountScreen>
                 ),
               ),
             ),
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: TextButton.icon(
-                onPressed: () {
-                  PaymentService.instance.openExternalUrl('https://simulator.sandbox.midtrans.com/');
-                },
-                icon: const Icon(Icons.science_outlined, size: 16, color: Colors.white70),
-                label: Text(
-                  'Buka Web Simulator Midtrans di Browser HP',
-                  style: GoogleFonts.poppins(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: Colors.white.withValues(alpha: 0.95),
-                    decoration: TextDecoration.underline,
-                    decorationColor: Colors.white70,
-                  ),
-                ),
-                style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                ),
-              ),
-            ),
-          ],
         ],
       ),
     );
@@ -945,132 +887,6 @@ class _VirtualAccountScreenState extends State<VirtualAccountScreen>
           ),
         ),
       ],
-    );
-  }
-
-  /// Kartu panduan simulasi sandbox Midtrans agar pengguna tidak takut membayar uang asli
-  Widget _buildSandboxGuideCard(ConsultationModel c) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF9FBFD),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFCCE4F0), width: 1.2),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE3F2FD),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Icon(
-                  Icons.science_outlined,
-                  size: 18,
-                  color: Color(0xFF1976D2),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'Panduan Uji Coba (Midtrans Sandbox)',
-                  style: GoogleFonts.poppins(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                    color: ConsultationTheme.primary,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Text(
-            '⚠️ Mengapa di halaman Midtrans tidak ada link simulator? Karena Midtrans sengaja mendesain tutorialnya persis seperti pembayaran nyata (mengarahkan ke ATM/m-Banking).\n\nNamun ini adalah Sandbox (simulasi). Anda TIDAK PERLU mentransfer uang sungguhan! Gunakan tombol di bawah ini untuk membuka Simulator Resmi di browser HP Anda.',
-            style: GoogleFonts.poppins(
-              fontSize: 12,
-              color: ConsultationTheme.secondaryText,
-              height: 1.45,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFFE2ECF2)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Cara bayar simulasi di HP:',
-                  style: GoogleFonts.poppins(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                    color: ConsultationTheme.primary,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  '1. Klik "Buka Midtrans" & pilih Bank (misal BCA / BRI / Mandiri).\n'
-                  '2. Salin nomor Virtual Account yang muncul.\n'
-                  '3. Tekan tombol biru di bawah untuk membuka Simulator di browser HP (Chrome).\n'
-                  '4. Tempel nomor VA di website simulator lalu klik Inquire & Pay (Otomatis Lunas!).\n'
-                  '5. Kembali ke LAMON lalu klik "Pembayaran Selesai".',
-                  style: GoogleFonts.poppins(
-                    fontSize: 11.5,
-                    color: ConsultationTheme.primary,
-                    height: 1.55,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              onPressed: () {
-                PaymentService.instance.openExternalUrl('https://simulator.sandbox.midtrans.com/');
-              },
-              icon: const Icon(Icons.open_in_browser_rounded, size: 16, color: Colors.white),
-              label: Text(
-                'Buka Web Simulator di Browser HP (Chrome)',
-                style: GoogleFonts.poppins(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
-                ),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF1976D2),
-                foregroundColor: Colors.white,
-                elevation: 0,
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 6),
-          Center(
-            child: Text(
-              'Alamat URL: https://simulator.sandbox.midtrans.com/',
-              style: GoogleFonts.poppins(
-                fontSize: 11,
-                color: const Color(0xFF1976D2),
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 
