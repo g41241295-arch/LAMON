@@ -10,11 +10,13 @@ import '../../widgets/top_notification.dart';
 class DiseasePredictionResultScreen extends StatefulWidget {
   final RefluxPredictionResult result;
   final UserDietInput? dietInput;
+  final bool alreadySaved;
 
   const DiseasePredictionResultScreen({
     super.key,
     required this.result,
     this.dietInput,
+    this.alreadySaved = false,
   });
 
   @override
@@ -25,8 +27,14 @@ class DiseasePredictionResultScreen extends StatefulWidget {
 class _DiseasePredictionResultScreenState
     extends State<DiseasePredictionResultScreen> {
   final _repository = PredictionHistoryRepository();
-  bool _isSaved = false;
+  late bool _isSaved;
   bool _isSaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _isSaved = widget.alreadySaved;
+  }
 
   Future<void> _saveToHistory() async {
     if (_isSaved || _isSaving) return;

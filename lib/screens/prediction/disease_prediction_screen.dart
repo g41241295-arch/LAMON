@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../models/reflux_prediction_model.dart';
+import '../../providers/app_state.dart';
+import '../../services/prediction_history_repository.dart';
 import '../../services/reflux_prediction_service.dart';
 import '../../widgets/app_scaffold.dart';
 import 'widgets/step_progress_bar.dart';
@@ -86,10 +88,20 @@ class _DiseasePredictionScreenState extends State<DiseasePredictionScreen> {
     });
 
     try {
+      // 1. Hitung prediksi risiko secara lokal menggunakan file model Random Forest
       final result =
           await RefluxPredictionService.predictReflux(_dietInput);
 
+      // 2. Simpan otomatis variabel pilihan pengguna + hasil persentase ke Firestore
+      //    (koleksi `prediksi_penyakit` & `users/{uid}/prediction_history`) jika user login
+      final repository = PredictionHistoryRepository();
+      final savedToFirestore = await repository.autoSaveIfAuthenticated(result);
+
       if (!mounted) return;
+      if (savedToFirestore) {
+        AppState.of(context).savePredictionResult(result);
+      }
+
       setState(() {
         _isLoading = false;
       });
@@ -101,6 +113,7 @@ class _DiseasePredictionScreenState extends State<DiseasePredictionScreen> {
         arguments: {
           'result': result,
           'dietInput': _dietInput,
+          'alreadySaved': savedToFirestore,
         },
       );
     } catch (e) {

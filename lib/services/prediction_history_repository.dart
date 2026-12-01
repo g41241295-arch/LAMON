@@ -4,16 +4,23 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import '../models/reflux_prediction_model.dart';
 
-/// Repository untuk mengelola penyimpanan dan pengambilan riwayat prediksi
+/// Repository untuk mengelola penyimpanan dan pengambilan data prediksi
 /// refluks asam lambung pada Cloud Firestore.
 ///
-/// Struktur data:
-/// ```
-/// users/{uid}/prediction_history/{historyId}
-/// ```
-/// Sub-koleksi ini sejajar dengan dokumen users/{uid} dan tidak mengubah
-/// field-field profil yang sudah ada.
+/// Perhitungan probabilitas risiko tetap berjalan secara lokal (on-device)
+/// menggunakan file model Random Forest (`assets/ml/random_forest_model.bin`),
+/// sedangkan Cloud Firestore menyimpan:
+/// 1. Variabel input yang dipilih pengguna (`selectedVariables` & `dietInput`)
+/// 2. Hasil prediksi penyakit dalam persentase (`riskPercentage`, `riskCategory`)
+/// 3. Faktor dominan dan rekomendasi
+///
+/// Struktur koleksi Firestore (ditulis secara atomik via WriteBatch):
+/// - Koleksi utama   : `prediksi_penyakit/{predictionId}`
+/// - Sub-koleksi user: `users/{uid}/prediction_history/{predictionId}`
 class PredictionHistoryRepository {
+  /// Nama koleksi top-level Firestore untuk data prediksi penyakit.
+  static const String predictionCollection = 'prediksi_penyakit';
+
   final FirebaseFirestore? _customDb;
   final FirebaseAuth? _customAuth;
 
@@ -60,21 +67,33 @@ class PredictionHistoryRepository {
     return db.collection('users').doc(uid).collection('prediction_history');
   }
 
+  /// Mendapatkan referensi koleksi top-level `prediksi_penyakit`.
+  CollectionReference<Map<String, dynamic>>? get _predictionsRef {
+    final db = _db;
+    if (db == null) return null;
+    return db.collection(predictionCollection);
+  }
+
   /// ID user yang saat ini sedang login, jika ada.
   String? get currentUserId => _auth?.currentUser?.uid;
 
   /// Apakah user sedang terautentikasi.
   bool get isAuthenticated => _auth?.currentUser != null;
 
-  /// Menyimpan satu hasil prediksi ke Firestore di bawah uid user yang sedang login.
+  /// Menyimpan satu hasil prediksi (variabel pilihan pengguna + hasil persentase)
+  /// ke Firestore secara atomik di:
+  /// 1. `prediksi_penyakit/{docId}` (koleksi utama)
+  /// 2. `users/{uid}/prediction_history/{docId}` (riwayat pribadi user)
   ///
   /// Menggunakan [result.id] sebagai document ID untuk mencegah duplikasi.
-  /// Field `createdAt` ditulis menggunakan server timestamp.
   /// Melempar [Exception] jika user belum login atau penyimpanan gagal.
   Future<void> save(RefluxPredictionResult result) async {
     try {
-      final ref = _historyRef;
-      if (ref == null) {
+      final db = _db;
+      final user = _auth?.currentUser;
+      final historyRef = _historyRef;
+      final predictionsRef = _predictionsRef;
+      if (db == null || user == null || historyRef == null || predictionsRef == null) {
         throw Exception('User belum login. Silakan login terlebih dahulu.');
       }
 
@@ -82,17 +101,46 @@ class PredictionHistoryRepository {
           ? result.id
           : 'pred_${result.createdAt.millisecondsSinceEpoch}';
 
-      final docRef = ref.doc(docId);
-      await docRef.set(result.toFirestore());
-      debugPrint('[PredictionHistoryRepository] Berhasil menyimpan riwayat: $docId');
+      final payload = result.toFirestore(
+        userId: user.uid,
+        userEmail: user.email,
+      );
+
+      final batch = db.batch();
+      batch.set(historyRef.doc(docId), payload);
+      batch.set(predictionsRef.doc(docId), payload);
+      await batch.commit();
+
+      debugPrint(
+        '[PredictionHistoryRepository] Berhasil menyimpan ke Firestore '
+        '(prediksi_penyakit/$docId & users/${user.uid}/prediction_history/$docId)',
+      );
     } catch (e) {
       if (e is FirebaseException) {
-        debugPrint('[PredictionHistoryRepository] FirebaseException: ${e.code} - ${e.message}');
+        debugPrint(
+          '[PredictionHistoryRepository] FirebaseException: ${e.code} - ${e.message}',
+        );
         throw Exception('Gagal menyimpan ke Firestore (${e.code}): ${e.message}');
       } else {
         debugPrint('[PredictionHistoryRepository] Error: $e');
         rethrow;
       }
+    }
+  }
+
+  /// Menyimpan otomatis hasil prediksi ke Firestore jika pengguna sedang login.
+  /// Tidak melempar error jika user belum login atau perangkat sedang offline,
+  /// sehingga hasil prediksi lokal Random Forest tetap langsung tampil.
+  Future<bool> autoSaveIfAuthenticated(RefluxPredictionResult result) async {
+    if (!isFirebaseAvailable || !isAuthenticated) {
+      return false;
+    }
+    try {
+      await save(result);
+      return true;
+    } catch (e) {
+      debugPrint('[PredictionHistoryRepository] Auto-save dilewati: $e');
+      return false;
     }
   }
 
@@ -102,7 +150,9 @@ class PredictionHistoryRepository {
     try {
       final ref = _historyRef;
       if (ref == null) {
-        debugPrint('[PredictionHistoryRepository] fetchAll: Tidak ada user yang login.');
+        debugPrint(
+          '[PredictionHistoryRepository] fetchAll: Tidak ada user yang login.',
+        );
         return [];
       }
 

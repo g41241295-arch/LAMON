@@ -1,66 +1,126 @@
 {
-  "dataset_path": "scripts\\ml\\reflux_dataset_clean.csv",
-  "dataset_rows": 2538,
-  "dataset_duplicates": 0,
-  "dataset_nulls": 0,
-  "class_distribution": {
-    "Reflu_0": 2075,
-    "Reflu_1": 463
-  },
-  "model_params": {
-    "n_estimators": 50,
-    "max_depth": 6,
-    "min_samples_leaf": 20,
-    "class_weight": "balanced",
-    "random_state": 42,
-    "n_jobs": 1
-  },
-  "total_nodes": 2634,
-  "sklearn_vs_dart_max_diff": 1.766136029646148e-07,
-  "holdout_80_20": {
-    "accuracy": 0.5906,
-    "precision": 0.1925,
-    "recall": 0.3871,
-    "f1": 0.2571,
-    "roc_auc": 0.5237,
-    "confusion_matrix": [
-      [
-        264,
-        151
-      ],
-      [
-        57,
-        36
-      ]
+  "model_name": "Random Forest",
+  "algorithm": "RandomForestClassifier",
+  "n_estimators": 200,
+  "class_weight": "balanced",
+  "random_state": 42,
+  "dataset_total_rows": 2538,
+  "train_rows": 2030,
+  "test_rows": 508,
+  "duplicates_removed": 2219,
+  "accuracy": 0.7933,
+  "precision": 0.125,
+  "recall": 0.0215,
+  "f1_score": 0.0367,
+  "roc_auc": 0.4961,
+  "confusion_matrix": [
+    [
+      401,
+      14
+    ],
+    [
+      91,
+      2
     ]
-  },
-  "cross_validation_5fold": {
-    "accuracy": 0.6411,
-    "precision": 0.2021,
-    "recall": 0.3261,
-    "f1": 0.2494,
-    "roc_auc": 0.5222
-  },
+  ],
+  "features": [
+    "diet_Omn",
+    "diet_Veg",
+    "diet_Vegt",
+    "fruit_frequency_encoded",
+    "high_fat_red_meat_frequency_enc",
+    "homecooked_meals_frequency_enc",
+    "vegetable_frequency_enc",
+    "alcohol_frequency_enc",
+    "frozen_dessert_frequency_enc",
+    "milk_cheese_frequency_enc",
+    "one_liter_of_water_a_day_frequency_enc",
+    "salted_snacks_frequency_enc",
+    "red_meat_frequency_enc"
+  ],
   "feature_importances": {
-    "salted_snacks_frequency_enc": 0.15961,
-    "alcohol_frequency_enc": 0.110828,
-    "milk_cheese_frequency_enc": 0.105252,
-    "fruit_frequency_encoded": 0.102648,
-    "red_meat_frequency_enc": 0.093391,
-    "frozen_dessert_frequency_enc": 0.090999,
-    "one_liter_of_water_a_day_frequency_enc": 0.082107,
-    "homecooked_meals_frequency_enc": 0.079641,
-    "vegetable_frequency_enc": 0.066111,
-    "high_fat_red_meat_frequency_enc": 0.048407,
-    "diet_Omn": 0.025738,
-    "diet_Vegt": 0.021914,
-    "diet_Veg": 0.013351
+    "alcohol_frequency_enc": 0.138717,
+    "milk_cheese_frequency_enc": 0.127683,
+    "salted_snacks_frequency_enc": 0.119614,
+    "fruit_frequency_encoded": 0.118726,
+    "one_liter_of_water_a_day_frequency_enc": 0.100617,
+    "frozen_dessert_frequency_enc": 0.099818,
+    "vegetable_frequency_enc": 0.082425,
+    "homecooked_meals_frequency_enc": 0.08182,
+    "red_meat_frequency_enc": 0.072044,
+    "high_fat_red_meat_frequency_enc": 0.021481,
+    "diet_Omn": 0.013905,
+    "diet_Vegt": 0.013718,
+    "diet_Veg": 0.009432
   },
-  "sample_predictions": {
-    "high_risk_test": 0.676279,
-    "moderate_omnivora": 0.487648,
-    "healthy_omnivora": 0.539984,
-    "healthy_vegetarian": 0.536767,
-    "healthy_vegan": 0.526002
+  "binary_asset_path": "assets\\ml\\random_forest_model.bin",
+  "binary_size_bytes": 2145526,
+  "total_nodes": 238302,
+  "max_nodes_per_estimator": 1297,
+  "binary_vs_sklearn_max_diff": 2.252739550456795e-09,
+  "cross_validation_5fold": {
+    "accuracy_mean": 0.7924,
+    "recall_mean": 0.0259,
+    "f1_mean": 0.0432,
+    "roc_auc_mean": 0.4634
+  },
+  "verification_samples": {
+    "colab_cell14_row0": {
+      "features": [
+        1,
+        0,
+        0,
+        1,
+        1,
+        4,
+        3,
+        0,
+        0,
+        1,
+        4,
+        1,
+        3
+      ],
+      "probability": 0.105,
+      "percentage": 10.5
+    },
+    "colab_cell15_manual": {
+      "features": [
+        1,
+        0,
+        0,
+        2,
+        3,
+        2,
+        1,
+        2,
+        3,
+        2,
+        1,
+        3,
+        3
+      ],
+      "probability": 0.25,
+      "percentage": 25.0
+    },
+    "highest_risk_test_sample": {
+      "features": [
+        0,
+        1,
+        0,
+        4,
+        0,
+        4,
+        4,
+        1,
+        1,
+        0,
+        4,
+        1,
+        0
+      ],
+      "probability": 0.758196,
+      "percentage": 75.82
+    }
   }
 }

@@ -9,29 +9,30 @@ class RefluxPredictionService {
     // Simulasi inferensi asinkron singkat untuk transisi UI yang halus
     await Future.delayed(const Duration(milliseconds: 650));
 
-    // 1. Ekstraksi feature vector 13 elemen
+    // 1. Ekstraksi feature vector 13 elemen sesuai urutan kolom dataset
     final featureVector = input.toFeatureVector();
 
-    // 2. Inferensi model Random Forest
-    final rawProbability = RandomForestModel.predictProbability(featureVector);
-    final riskPercentage = (rawProbability * 100).clamp(5.0, 98.0);
+    // 2. Inferensi model tunggal Random Forest (file assets/ml/random_forest_model.bin)
+    final rawProbability =
+        await RandomForestModel.predictProbabilityAsync(featureVector);
+    final riskPercentage = (rawProbability * 100.0).clamp(0.0, 100.0);
 
-    // 3. Tentukan kategori risiko berdasarkan persentase
+    // 3. Tentukan kategori risiko berdasarkan persentase (selaras dengan notebook Colab)
     final String riskCategory;
     final String categoryDescription;
 
-    if (riskPercentage <= 33.0) {
+    if (riskPercentage < 40.0) {
       riskCategory = 'Risiko Rendah';
       categoryDescription =
-          'Kebiasaan makanmu relatif ramah bagi lambung. Terus pertahankan asupan serat dan hidrasi yang baik!';
-    } else if (riskPercentage <= 66.0) {
+          'Indikasi risiko rendah berdasarkan pola makanmu. Terus pertahankan asupan serat dan hidrasi yang baik!';
+    } else if (riskPercentage < 70.0) {
       riskCategory = 'Risiko Sedang';
       categoryDescription =
-          'Terdapat beberapa kebiasaan makan yang berpotensi memicu refluks asam lambung jika dibiarkan dalam jangka panjang.';
+          'Indikasi risiko sedang. Perhatikan pola makan dan pantau gejala refluks asam lambung yang mungkin muncul.';
     } else {
       riskCategory = 'Risiko Tinggi';
       categoryDescription =
-          'Pola konsumsimu memiliki faktor pemicu asam lambung yang signifikan. Sangat disarankan untuk segera memperbaiki pola makan.';
+          'Indikasi risiko tinggi. Disarankan segera memperbaiki pola makan dan berkonsultasi dengan dokter untuk pemeriksaan lebih lanjut.';
     }
 
     // 4. Hitung 3 faktor yang paling berpengaruh

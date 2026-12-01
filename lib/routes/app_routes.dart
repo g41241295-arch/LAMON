@@ -397,11 +397,13 @@ class AppRoutes {
         final args = settings.arguments as Map<String, dynamic>? ?? {};
         final result = args['result'] as RefluxPredictionResult?;
         final dietInput = args['dietInput'] as UserDietInput?;
+        final alreadySaved = args['alreadySaved'] as bool? ?? false;
         if (result != null) {
           return _createSmoothRoute(
             DiseasePredictionResultScreen(
               result: result,
               dietInput: dietInput,
+              alreadySaved: alreadySaved,
             ),
             settings: settings,
           );

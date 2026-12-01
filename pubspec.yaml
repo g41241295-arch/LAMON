@@ -55,6 +55,7 @@ flutter:
   uses-material-design: true
 
   assets:
+    - assets/ml/
     - assets/images/
     - assets/images/chat/
     - assets/images/gastropedia/

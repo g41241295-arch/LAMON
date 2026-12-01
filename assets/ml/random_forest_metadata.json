@@ -1,0 +1,56 @@
+{
+  "model_name": "Random Forest",
+  "algorithm": "RandomForestClassifier",
+  "n_estimators": 200,
+  "class_weight": "balanced",
+  "random_state": 42,
+  "dataset_total_rows": 2538,
+  "train_rows": 2030,
+  "test_rows": 508,
+  "duplicates_removed": 2219,
+  "accuracy": 0.7933,
+  "precision": 0.125,
+  "recall": 0.0215,
+  "f1_score": 0.0367,
+  "roc_auc": 0.4961,
+  "confusion_matrix": [
+    [
+      401,
+      14
+    ],
+    [
+      91,
+      2
+    ]
+  ],
+  "features": [
+    "diet_Omn",
+    "diet_Veg",
+    "diet_Vegt",
+    "fruit_frequency_encoded",
+    "high_fat_red_meat_frequency_enc",
+    "homecooked_meals_frequency_enc",
+    "vegetable_frequency_enc",
+    "alcohol_frequency_enc",
+    "frozen_dessert_frequency_enc",
+    "milk_cheese_frequency_enc",
+    "one_liter_of_water_a_day_frequency_enc",
+    "salted_snacks_frequency_enc",
+    "red_meat_frequency_enc"
+  ],
+  "feature_importances": {
+    "alcohol_frequency_enc": 0.138717,
+    "milk_cheese_frequency_enc": 0.127683,
+    "salted_snacks_frequency_enc": 0.119614,
+    "fruit_frequency_encoded": 0.118726,
+    "one_liter_of_water_a_day_frequency_enc": 0.100617,
+    "frozen_dessert_frequency_enc": 0.099818,
+    "vegetable_frequency_enc": 0.082425,
+    "homecooked_meals_frequency_enc": 0.08182,
+    "red_meat_frequency_enc": 0.072044,
+    "high_fat_red_meat_frequency_enc": 0.021481,
+    "diet_Omn": 0.013905,
+    "diet_Vegt": 0.013718,
+    "diet_Veg": 0.009432
+  }
+}

@@ -66,6 +66,26 @@ class UserDietInput {
     ];
   }
 
+  /// Mengonversi pilihan pengguna menjadi Map 13 variabel fitur sesuai kolom
+  /// dataset Random Forest untuk disimpan ke Cloud Firestore.
+  Map<String, int> toSelectedVariablesMap() {
+    return {
+      'diet_Omn': dietType.toLowerCase() == 'omnivora' ? 1 : 0,
+      'diet_Veg': dietType.toLowerCase() == 'vegan' ? 1 : 0,
+      'diet_Vegt': dietType.toLowerCase() == 'vegetarian' ? 1 : 0,
+      'fruit_frequency_encoded': fruitFrequency,
+      'high_fat_red_meat_frequency_enc': highFatRedMeat ? 1 : 0,
+      'homecooked_meals_frequency_enc': homecookedMealsFrequency,
+      'vegetable_frequency_enc': vegetableFrequency,
+      'alcohol_frequency_enc': alcoholFrequency,
+      'frozen_dessert_frequency_enc': frozenDessertFrequency,
+      'milk_cheese_frequency_enc': milkCheeseFrequency,
+      'one_liter_of_water_a_day_frequency_enc': oneLiterWaterFrequency,
+      'salted_snacks_frequency_enc': saltedSnacksFrequency,
+      'red_meat_frequency_enc': redMeatFrequency,
+    };
+  }
+
   UserDietInput copyWith({
     String? dietType,
     int? fruitFrequency,
@@ -296,13 +316,25 @@ class RefluxPredictionResult {
   }
 
   /// Serialisasi ke Cloud Firestore
-  /// Menggunakan FieldValue.serverTimestamp() untuk createdAt
-  Map<String, dynamic> toFirestore() {
+  /// Menyertakan 13 variabel fitur yang dipilih pengguna ([selectedVariables]),
+  /// hasil prediksi persentase ([riskPercentage]), serta metadata model.
+  /// Menggunakan FieldValue.serverTimestamp() untuk createdAt.
+  Map<String, dynamic> toFirestore({
+    String? userId,
+    String? userEmail,
+  }) {
     return {
       'id': id.isNotEmpty ? id : 'pred_${createdAt.millisecondsSinceEpoch}',
+      if (userId != null && userId.isNotEmpty) 'userId': userId,
+      if (userEmail != null && userEmail.isNotEmpty) 'userEmail': userEmail,
+      'selectedVariables': dietInput.toSelectedVariablesMap(),
       'riskPercentage': riskPercentage,
+      'riskProbability':
+          double.parse((riskPercentage / 100.0).toStringAsFixed(4)),
       'riskCategory': riskCategory,
       'categoryDescription': categoryDescription,
+      'modelName': 'Random Forest',
+      'modelAccuracy': 0.7933,
       'topFactors': topFactors.map((f) => f.toFirestore()).toList(),
       'recommendations': recommendations,
       'dietInput': dietInput.toJson(),

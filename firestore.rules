@@ -425,8 +425,7 @@ service cloud.firestore {
     // Klien (pasien maupun dokter) TIDAK memiliki akses baca maupun tulis langsung.
     match /payments/{orderId} {
       allow read, write: if false;
-        }
-  }
+    }
 
     // ── 11. Status Baca Notifikasi Admin (Per Admin) ───────────────────────
     // Path: /admin_notification_state/{adminId}
@@ -435,4 +434,29 @@ service cloud.firestore {
     match /admin_notification_state/{adminId} {
       allow read, write: if isAdmin() && request.auth.uid == adminId;
     }
+
+    // ── 12. Koleksi Prediksi Penyakit Refluks (Random Forest On-Device) ────
+    // Path: /prediksi_penyakit/{predictionId}
+    // Menyimpan 13 variabel pola makan yang dipilih pengguna (`selectedVariables`)
+    // beserta hasil persentase prediksi (`riskPercentage`) dari model Random Forest.
+    match /prediksi_penyakit/{predictionId} {
+      allow read: if isSignedIn() && (
+        isAdmin() ||
+        resource == null ||
+        resource.data.userId == request.auth.uid
+      );
+
+      allow create, update: if isSignedIn() &&
+        request.resource.data.userId == request.auth.uid &&
+        request.resource.data.selectedVariables is map &&
+        request.resource.data.riskPercentage is number &&
+        request.resource.data.riskPercentage >= 0 &&
+        request.resource.data.riskPercentage <= 100;
+
+      allow delete: if isSignedIn() && (
+        isAdmin() ||
+        resource.data.userId == request.auth.uid
+      );
+    }
   }
+}

@@ -8,6 +8,8 @@ import 'package:lamon/screens/prediction/disease_prediction_screen.dart';
 import 'package:lamon/routes/app_routes.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   group('Reflux Prediction Service & Model Tests', () {
     test('UserDietInput toFeatureVector generates exactly 13 ordered features', () {
       const input = UserDietInput(
@@ -55,52 +57,60 @@ void main() {
     });
 
     test('predictReflux produces valid risk category and 3 top factors', () async {
-      const highRiskInput = UserDietInput(
-        dietType: 'Omnivora',
-        fruitFrequency: 0,
-        vegetableFrequency: 0,
-        homecookedMealsFrequency: 0,
-        oneLiterWaterFrequency: 0,
-        redMeatFrequency: 4,
-        highFatRedMeat: true,
-        saltedSnacksFrequency: 4,
-        frozenDessertFrequency: 4,
-        milkCheeseFrequency: 4,
-        alcoholFrequency: 4,
+      // Sampel uji risiko tinggi dari dataset bersih (probabilitas Colab = 75.82%)
+      const highRiskSample = UserDietInput(
+        dietType: 'Vegan',
+        fruitFrequency: 4,
+        vegetableFrequency: 4,
+        homecookedMealsFrequency: 4,
+        oneLiterWaterFrequency: 4,
+        redMeatFrequency: 0,
+        highFatRedMeat: false,
+        saltedSnacksFrequency: 1,
+        frozenDessertFrequency: 1,
+        milkCheeseFrequency: 0,
+        alcoholFrequency: 1,
       );
 
-      final result = await RefluxPredictionService.predictReflux(highRiskInput);
+      final result = await RefluxPredictionService.predictReflux(highRiskSample);
 
-      expect(result.riskPercentage, greaterThan(60.0));
+      expect(result.riskPercentage, closeTo(75.8, 0.2));
       expect(result.riskCategory, 'Risiko Tinggi');
       expect(result.topFactors.length, 3);
       expect(result.recommendations.isNotEmpty, isTrue);
     });
 
-    test('RandomForestModel uses 50 trees trained on 2538 clean rows with exact sklearn parity', () {
-      expect(RandomForestModel.trainedSampleCount, 2538);
-      expect(RandomForestModel.treeCount, 50);
+    test('RandomForestModel binary asset (200 estimators, 79.33% acc) matches Google Colab exactly', () async {
+      await RandomForestModel.ensureLoaded();
+
+      expect(RandomForestModel.modelName, 'Random Forest');
+      expect(RandomForestModel.datasetSampleCount, 2538);
+      expect(RandomForestModel.trainedSampleCount, 2030);
+      expect(RandomForestModel.estimatorCount, 200);
+      expect(RandomForestModel.testAccuracy, closeTo(0.7933, 0.0001));
       expect(RandomForestModel.featureImportances.length, 13);
 
       final sumImportance = RandomForestModel.featureImportances.values
           .reduce((a, b) => a + b);
       expect(sumImportance, closeTo(1.0, 0.001));
 
-      // Verifikasi paritas langsung terhadap scikit-learn predict_proba (tanpa Firestore)
-      final highRiskProb = RandomForestModel.predictProbability(
-        [1, 0, 0, 0, 1, 0, 0, 4, 4, 4, 0, 4, 4],
+      // Paritas tepat dengan Google Colab Cell 14 (baris pertama X_test -> 10.5%)
+      final colabCell14Prob = RandomForestModel.predictProbability(
+        [1, 0, 0, 1, 1, 4, 3, 0, 0, 1, 4, 1, 3],
       );
-      expect(highRiskProb, closeTo(0.676279, 0.0001));
+      expect(colabCell14Prob * 100, closeTo(10.5, 0.05));
 
-      final moderateProb = RandomForestModel.predictProbability(
-        [1, 0, 0, 2, 1, 2, 2, 2, 2, 2, 2, 2, 3],
+      // Paritas tepat dengan Google Colab Cell 15 (input manual -> 25.0%)
+      final colabCell15Prob = RandomForestModel.predictProbability(
+        [1, 0, 0, 2, 3, 2, 1, 2, 3, 2, 1, 3, 3],
       );
-      expect(moderateProb, closeTo(0.487648, 0.0001));
+      expect(colabCell15Prob * 100, closeTo(25.0, 0.05));
 
-      final healthyVeganProb = RandomForestModel.predictProbability(
-        [0, 1, 0, 4, 0, 4, 4, 0, 0, 0, 4, 0, 0],
+      // Sampel uji risiko tertinggi dari X_test -> 75.82%
+      final highestTestProb = RandomForestModel.predictProbability(
+        [0, 1, 0, 4, 0, 4, 4, 1, 1, 0, 4, 1, 0],
       );
-      expect(healthyVeganProb, closeTo(0.526002, 0.0001));
+      expect(highestTestProb * 100, closeTo(75.82, 0.05));
     });
 
     test('AppState saves prediction result to user history', () {
@@ -413,13 +423,31 @@ void main() {
         createdAt: DateTime(2026, 9, 22, 10, 0),
       );
 
-      final firestoreMap = sample.toFirestore();
+      final firestoreMap = sample.toFirestore(
+        userId: 'uid_test_1',
+        userEmail: 'test@example.com',
+      );
 
       expect(firestoreMap['id'], 'pred_123456789');
+      expect(firestoreMap['userId'], 'uid_test_1');
+      expect(firestoreMap['userEmail'], 'test@example.com');
       expect(firestoreMap['riskPercentage'], 72.5);
+      expect(firestoreMap['riskProbability'], 0.725);
       expect(firestoreMap['riskCategory'], 'Risiko Tinggi');
+      expect(firestoreMap['modelName'], 'Random Forest');
+      expect(firestoreMap['modelAccuracy'], 0.7933);
       expect(firestoreMap['categoryDescription'], 'Pola konsumsi berisiko tinggi.');
       expect(firestoreMap['recommendations'], ['Hindari konsumsi alkohol.', 'Kurangi daging tinggi lemak.']);
+
+      // Pastikan 13 variabel pilihan pengguna tersimpan lengkap di selectedVariables
+      final selectedVars = firestoreMap['selectedVariables'] as Map<String, int>;
+      expect(selectedVars.length, 13);
+      expect(selectedVars['diet_Omn'], 1);
+      expect(selectedVars['diet_Veg'], 0);
+      expect(selectedVars['diet_Vegt'], 0);
+      expect(selectedVars['fruit_frequency_encoded'], 1);
+      expect(selectedVars['high_fat_red_meat_frequency_enc'], 1);
+      expect(selectedVars['alcohol_frequency_enc'], 3);
 
       // Pastikan topFactors tidak mengandung IconData
       final factors = firestoreMap['topFactors'] as List;

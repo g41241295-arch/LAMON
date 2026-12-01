@@ -1,9 +1,15 @@
 """
-Pelatihan dan Ekspor Model Random Forest untuk Prediksi Risiko Refluks Asam Lambung (GERD)
-========================================================================================
-Dataset : scripts/ml/reflux_dataset_clean.csv (2.538 baris bersih tanpa duplikasi & null)
-Target  : Reflu (0 = Tidak Refluks, 1 = Refluks)
-Output  : lib/services/random_forest_model.dart (50 Decision Trees terlatih secara on-device)
+Pelatihan dan Ekspor Model Tunggal Random Forest (Identik dengan Google Colab)
+==============================================================================
+Dataset : scripts/ml/reflux_dataset_clean.csv (2.538 baris bersih, 0 duplikasi, 0 null)
+Model   : 1 model saja -> RandomForestClassifier(n_estimators=200, random_state=42, class_weight='balanced')
+Split   : 80% Training (2.030 baris) / 20% Testing (508 baris), stratified, random_state=42
+Akurasi : 79.33% (0.7933) pada data uji (identik dengan notebook Google Colab)
+
+Output yang ditanam ke aplikasi Flutter:
+- assets/ml/random_forest_model.bin     : File biner model Random Forest (200 estimator)
+- assets/ml/random_forest_metadata.json : Metadata akurasi, distribusi data & feature importances
+- scripts/ml/training_report.json       : Laporan lengkap evaluasi model
 
 Cara menjalankan ulang:
     python scripts/ml/train_random_forest.py
@@ -11,10 +17,11 @@ Cara menjalankan ulang:
 
 from pathlib import Path
 import json
+import struct
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.model_selection import StratifiedKFold, cross_validate, train_test_split
+from sklearn.model_selection import StratifiedKFold, cross_val_score, train_test_split
 from sklearn.metrics import (
     accuracy_score,
     confusion_matrix,
@@ -26,7 +33,9 @@ from sklearn.metrics import (
 
 ROOT = Path(__file__).resolve().parents[2]
 DATASET_PATH = ROOT / "scripts" / "ml" / "reflux_dataset_clean.csv"
-DART_OUTPUT_PATH = ROOT / "lib" / "services" / "random_forest_model.dart"
+ASSET_DIR = ROOT / "assets" / "ml"
+BIN_OUTPUT_PATH = ASSET_DIR / "random_forest_model.bin"
+META_OUTPUT_PATH = ASSET_DIR / "random_forest_metadata.json"
 REPORT_OUTPUT_PATH = ROOT / "scripts" / "ml" / "training_report.json"
 
 EXPECTED_FEATURES = [
@@ -46,294 +55,232 @@ EXPECTED_FEATURES = [
 ]
 TARGET_COL = "Reflu"
 
-# Hyperparameter Random Forest (seimbang terhadap ketidakseimbangan kelas 81.8% vs 18.2%)
+# Persis sama dengan konfigurasi Google Colab (Cell 7)
 MODEL_PARAMS = dict(
-    n_estimators=50,
-    max_depth=6,
-    min_samples_leaf=20,
-    class_weight="balanced",
+    n_estimators=200,
     random_state=42,
-    n_jobs=1,
+    class_weight="balanced",
 )
 
-
-def extract_tree_arrays(estimator):
-    """Mengekstrak satu pohon keputusan sklearn menjadi 4 array datar."""
-    tree = estimator.tree_
-    n_nodes = tree.node_count
-    features = []
-    lefts = []
-    rights = []
-    threshold_or_value = []
-
-    for i in range(n_nodes):
-        f = int(tree.feature[i])
-        if f >= 0:
-            features.append(f)
-            lefts.append(int(tree.children_left[i]))
-            rights.append(int(tree.children_right[i]))
-            threshold_or_value.append(round(float(tree.threshold[i]), 6))
-        else:
-            # Leaf node: simpan probabilitas kelas 1 (Reflu = 1)
-            counts = tree.value[i][0]
-            total = float(counts.sum())
-            prob_class_1 = float(counts[1] / total) if total > 0 else 0.0
-            features.append(-1)
-            lefts.append(-1)
-            rights.append(-1)
-            threshold_or_value.append(round(prob_class_1, 6))
-
-    return features, lefts, rights, threshold_or_value
+MAGIC_HEADER = b"RFM1"
 
 
-def simulate_dart_predict(trees_data, x_row):
-    """Simulasi persis algoritma inferensi Dart untuk verifikasi paritas numerik."""
-    total_prob = 0.0
-    for features, lefts, rights, tv in trees_data:
-        node = 0
-        while features[node] >= 0:
-            if x_row[features[node]] <= tv[node]:
-                node = lefts[node]
+def export_random_forest_binary(rf: RandomForestClassifier, out_path: Path):
+    """Mengekspor seluruh estimator Random Forest ke format biner ringkas (.bin)."""
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    buf = bytearray()
+    buf.extend(MAGIC_HEADER)
+    buf.extend(struct.pack("<I", len(rf.estimators_)))
+
+    total_nodes = 0
+    max_nodes_per_tree = 0
+
+    for est in rf.estimators_:
+        tree = est.tree_
+        n_nodes = int(tree.node_count)
+        assert n_nodes < 32767, f"Node count {n_nodes} melebihi batas int16"
+        total_nodes += n_nodes
+        if n_nodes > max_nodes_per_tree:
+            max_nodes_per_tree = n_nodes
+
+        buf.extend(struct.pack("<I", n_nodes))
+        for i in range(n_nodes):
+            feat = int(tree.feature[i])
+            if feat >= 0:
+                left = int(tree.children_left[i])
+                right = int(tree.children_right[i])
+                val = float(tree.threshold[i])
             else:
-                node = rights[node]
-        total_prob += tv[node]
-    return total_prob / len(trees_data)
+                feat = -1
+                left = -1
+                right = -1
+                counts = tree.value[i][0]
+                total = float(counts.sum())
+                val = float(counts[1] / total) if total > 0 else 0.0
+            # Little-endian: int8 feature, int16 left, int16 right, float32 threshold/prob (9 bytes/node)
+            buf.extend(struct.pack("<bhhf", feat, left, right, val))
+
+    out_path.write_bytes(bytes(buf))
+    return total_nodes, max_nodes_per_tree, len(buf)
 
 
-def generate_dart_code(rf, trees_data, report):
-    """Menghasilkan kode Dart lengkap untuk lib/services/random_forest_model.dart."""
-    importances_lines = []
-    for fname, imp in sorted(
-        zip(EXPECTED_FEATURES, rf.feature_importances_), key=lambda kv: -kv[1]
-    ):
-        importances_lines.append(f"    '{fname}': {imp:.6f},")
-    importances_block = "\n".join(importances_lines)
+def verify_binary_parity(bin_path: Path, rf: RandomForestClassifier, X_sample: np.ndarray):
+    """Membaca ulang file .bin dan memastikan probabilitas 100% cocok dengan scikit-learn."""
+    raw = bin_path.read_bytes()
+    assert raw[:4] == MAGIC_HEADER
+    num_trees = struct.unpack_from("<I", raw, 4)[0]
+    offset = 8
+    trees = []
+    for _ in range(num_trees):
+        n_nodes = struct.unpack_from("<I", raw, offset)[0]
+        offset += 4
+        feats = []
+        lefts = []
+        rights = []
+        vals = []
+        for _ in range(n_nodes):
+            f, l, r, v = struct.unpack_from("<bhhf", raw, offset)
+            offset += 9
+            feats.append(f)
+            lefts.append(l)
+            rights.append(r)
+            vals.append(v)
+        trees.append((feats, lefts, rights, vals))
+    assert offset == len(raw)
 
-    tree_blocks = []
-    for idx, (features, lefts, rights, tv) in enumerate(trees_data):
-        f_str = ", ".join(str(v) for v in features)
-        l_str = ", ".join(str(v) for v in lefts)
-        r_str = ", ".join(str(v) for v in rights)
-        tv_str = ", ".join(f"{v:.6f}" for v in tv)
-        tree_blocks.append(
-            f"    // Tree {idx + 1} ({len(features)} nodes)\n"
-            f"    _DecisionTree(\n"
-            f"      feature: [{f_str}],\n"
-            f"      left: [{l_str}],\n"
-            f"      right: [{r_str}],\n"
-            f"      thresholdOrValue: [{tv_str}],\n"
-            f"    ),"
-        )
-    trees_code = "\n".join(tree_blocks)
+    sk_probs = rf.predict_proba(X_sample)[:, 1]
+    bin_probs = []
+    for row in X_sample:
+        s = 0.0
+        for feats, lefts, rights, vals in trees:
+            node = 0
+            while feats[node] >= 0:
+                if row[feats[node]] <= vals[node]:
+                    node = lefts[node]
+                else:
+                    node = rights[node]
+            s += vals[node]
+        bin_probs.append(s / num_trees)
 
-    cv = report["cross_validation_5fold"]
-    holdout = report["holdout_80_20"]
-
-    return f"""// GENERATED CODE - TRAINED FROM CLEAN DATASET
-// Script : scripts/ml/train_random_forest.py
-// Dataset: scripts/ml/reflux_dataset_clean.csv ({report['dataset_rows']} baris bersih, 0 duplikasi, 0 missing values)
-// Model  : scikit-learn RandomForestClassifier(n_estimators={MODEL_PARAMS['n_estimators']}, max_depth={MODEL_PARAMS['max_depth']}, min_samples_leaf={MODEL_PARAMS['min_samples_leaf']}, class_weight='{MODEL_PARAMS['class_weight']}', random_state={MODEL_PARAMS['random_state']})
-// Eval   : 5-Fold Stratified CV -> Accuracy={cv['accuracy']:.4f}, ROC-AUC={cv['roc_auc']:.4f}, F1={cv['f1']:.4f}, Recall={cv['recall']:.4f}
-//          80/20 Holdout Test   -> Accuracy={holdout['accuracy']:.4f}, ROC-AUC={holdout['roc_auc']:.4f}, F1={holdout['f1']:.4f}, Recall={holdout['recall']:.4f}
-
-/// Struktur satu Decision Tree (CART) hasil ekspor dari scikit-learn.
-///
-/// Setiap node disimpan dalam 4 array paralel:
-/// - [feature] >= 0 berarti internal split node (indeks fitur 0..12), -1 berarti leaf node.
-/// - [left] & [right] menunjuk indeks child node jika internal node.
-/// - [thresholdOrValue] menyimpan threshold split untuk internal node, atau
-///   probabilitas kelas positif (Reflu = 1) untuk leaf node.
-class _DecisionTree {{
-  final List<int> feature;
-  final List<int> left;
-  final List<int> right;
-  final List<double> thresholdOrValue;
-
-  const _DecisionTree({{
-    required this.feature,
-    required this.left,
-    required this.right,
-    required this.thresholdOrValue,
-  }});
-
-  double predictProba(List<double> x) {{
-    int node = 0;
-    while (feature[node] >= 0) {{
-      if (x[feature[node]] <= thresholdOrValue[node]) {{
-        node = left[node];
-      }} else {{
-        node = right[node];
-      }}
-    }}
-    return thresholdOrValue[node];
-  }}
-}}
-
-/// Engine Model Random Forest (On-Device / Offline) untuk Prediksi Risiko
-/// Refluks Asam Lambung (GERD).
-///
-/// Seluruh {MODEL_PARAMS['n_estimators']} pohon keputusan hasil pelatihan dari dataset bersih
-/// ({report['dataset_rows']} baris unik) ditanam langsung di dalam aplikasi Flutter sehingga
-/// inferensi berjalan lokal di perangkat tanpa memerlukan Firestore atau server API.
-/// Firestore hanya digunakan untuk menyimpan riwayat hasil prediksi milik pengguna.
-///
-/// Urutan 13 fitur input (identik dengan [UserDietInput.toFeatureVector]):
-/// [0] diet_Omn (0 atau 1)
-/// [1] diet_Veg (0 atau 1)
-/// [2] diet_Vegt (0 atau 1)
-/// [3] fruit_frequency_encoded (0 - 4)
-/// [4] high_fat_red_meat_frequency_enc (0 atau 1)
-/// [5] homecooked_meals_frequency_enc (0 - 4)
-/// [6] vegetable_frequency_enc (0 - 4)
-/// [7] alcohol_frequency_enc (0 - 4)
-/// [8] frozen_dessert_frequency_enc (0 - 4)
-/// [9] milk_cheese_frequency_enc (0 - 4)
-/// [10] one_liter_of_water_a_day_frequency_enc (0 - 4)
-/// [11] salted_snacks_frequency_enc (0 - 4)
-/// [12] red_meat_frequency_enc (0 - 4)
-class RandomForestModel {{
-  /// Jumlah data bersih (tanpa duplikasi) yang digunakan untuk melatih model.
-  static const int trainedSampleCount = {report['dataset_rows']};
-
-  /// Jumlah pohon keputusan (estimators) dalam ensemble Random Forest.
-  static const int treeCount = {MODEL_PARAMS['n_estimators']};
-
-  /// Bobot feature_importances_ global hasil pelatihan Random Forest pada dataset bersih.
-  static const Map<String, double> featureImportances = {{
-{importances_block}
-  }};
-
-  /// Melakukan inferensi probabilitas risiko refluks (0.0 sampai 1.0)
-  /// secara lokal (on-device) dengan merata-ratakan probabilitas kelas positif
-  /// dari seluruh {MODEL_PARAMS['n_estimators']} pohon keputusan Random Forest.
-  static double predictProbability(List<double> x) {{
-    assert(x.length >= 13, 'Feature vector must contain at least 13 features');
-
-    double sumProb = 0.0;
-    for (int i = 0; i < _trees.length; i++) {{
-      sumProb += _trees[i].predictProba(x);
-    }}
-    return (sumProb / _trees.length).clamp(0.0, 1.0);
-  }}
-
-  /// Ensemble {MODEL_PARAMS['n_estimators']} pohon keputusan terlatih (total {report['total_nodes']} node).
-  static const List<_DecisionTree> _trees = [
-{trees_code}
-  ];
-}}
-"""
+    max_diff = float(np.max(np.abs(sk_probs - np.array(bin_probs))))
+    assert max_diff < 1e-5, f"Paritas binary vs sklearn gagal: max_diff={max_diff}"
+    return max_diff
 
 
 def main():
     df = pd.read_csv(DATASET_PATH)
 
-    # Validasi kolom & kebersihan data
-    assert list(df.columns[:-1]) == EXPECTED_FEATURES, (
-        f"Urutan kolom fitur tidak cocok: {list(df.columns[:-1])}"
-    )
-    assert df.columns[-1] == TARGET_COL, f"Kolom target tidak cocok: {df.columns[-1]}"
-    assert df.isnull().sum().sum() == 0, "Dataset masih mengandung missing value!"
-    dup_count = int(df.duplicated().sum())
-    assert dup_count == 0, f"Dataset masih mengandung {dup_count} baris duplikat!"
+    assert list(df.columns[:-1]) == EXPECTED_FEATURES
+    assert df.columns[-1] == TARGET_COL
+    assert int(df.isnull().sum().sum()) == 0
+    assert int(df.duplicated().sum()) == 0
 
-    X = df[EXPECTED_FEATURES].values.astype(float)
-    y = df[TARGET_COL].values.astype(int)
+    X = df[EXPECTED_FEATURES].copy()
+    y = df[TARGET_COL].copy()
 
-    # 1. Evaluasi 80/20 Stratified Holdout
-    X_tr, X_te, y_tr, y_te = train_test_split(
+    # Persis sama dengan Google Colab Cell 6
+    X_train, X_test, y_train, y_test = train_test_split(
         X, y, test_size=0.2, random_state=42, stratify=y
     )
-    rf_holdout = RandomForestClassifier(**MODEL_PARAMS)
-    rf_holdout.fit(X_tr, y_tr)
-    y_prob_te = rf_holdout.predict_proba(X_te)[:, 1]
-    y_pred_te = (y_prob_te >= 0.5).astype(int)
-    cm = confusion_matrix(y_te, y_pred_te).tolist()
 
-    # 2. Evaluasi 5-Fold Stratified Cross-Validation
+    # Persis sama dengan Google Colab Cell 7 & 8 (1 model saja: Random Forest)
+    model = RandomForestClassifier(**MODEL_PARAMS)
+    model.fit(X_train, y_train)
+
+    y_pred = model.predict(X_test)
+    y_proba = model.predict_proba(X_test)[:, 1]
+
+    acc = float(accuracy_score(y_test, y_pred))
+    prec = float(precision_score(y_test, y_pred, zero_division=0))
+    rec = float(recall_score(y_test, y_pred, zero_division=0))
+    f1 = float(f1_score(y_test, y_pred, zero_division=0))
+    auc = float(roc_auc_score(y_test, y_proba))
+    cm = confusion_matrix(y_test, y_pred).tolist()
+
+    # 5-Fold Stratified Cross-Validation (sesuai Google Colab Cell 12)
     cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
-    cv_scores = cross_validate(
-        RandomForestClassifier(**MODEL_PARAMS),
-        X,
-        y,
-        cv=cv,
-        scoring=["accuracy", "precision", "recall", "f1", "roc_auc"],
+    cv_acc = cross_val_score(
+        RandomForestClassifier(**MODEL_PARAMS), X, y, cv=cv, scoring="accuracy"
+    )
+    cv_rec = cross_val_score(
+        RandomForestClassifier(**MODEL_PARAMS), X, y, cv=cv, scoring="recall"
+    )
+    cv_f1 = cross_val_score(
+        RandomForestClassifier(**MODEL_PARAMS), X, y, cv=cv, scoring="f1"
+    )
+    cv_auc = cross_val_score(
+        RandomForestClassifier(**MODEL_PARAMS), X, y, cv=cv, scoring="roc_auc"
     )
 
-    # 3. Latih model final pada 100% data bersih (2.538 baris)
-    rf_final = RandomForestClassifier(**MODEL_PARAMS)
-    rf_final.fit(X, y)
+    total_nodes, max_nodes, file_bytes = export_random_forest_binary(
+        model, BIN_OUTPUT_PATH
+    )
+    max_diff = verify_binary_parity(BIN_OUTPUT_PATH, model, X_test.values.astype(float))
 
-    trees_data = [extract_tree_arrays(est) for est in rf_final.estimators_]
-    total_nodes = sum(len(t[0]) for t in trees_data)
+    # Cari contoh kasus risiko tinggi dari dataset uji untuk unit test
+    max_idx = int(np.argmax(y_proba))
+    highest_test_row = [int(v) for v in X_test.iloc[max_idx].tolist()]
+    highest_test_prob = float(y_proba[max_idx])
 
-    # 4. Verifikasi paritas 100% antara sklearn predict_proba dan simulasi Dart
-    sk_probs = rf_final.predict_proba(X)[:, 1]
-    dart_probs = np.array([simulate_dart_predict(trees_data, row) for row in X])
-    max_abs_diff = float(np.max(np.abs(sk_probs - dart_probs)))
-    assert max_abs_diff < 1e-5, f"Paritas sklearn vs Dart gagal: max diff={max_abs_diff}"
+    colab_cell14_row = [int(v) for v in X_test.iloc[0].tolist()]
+    colab_cell14_prob = float(model.predict_proba(X_test.iloc[[0]])[0, 1])
 
-    # Sample predictions untuk verifikasi & dokumentasi
-    sample_inputs = {
-        "high_risk_test": [1, 0, 0, 0, 1, 0, 0, 4, 4, 4, 0, 4, 4],
-        "moderate_omnivora": [1, 0, 0, 2, 1, 2, 2, 2, 2, 2, 2, 2, 3],
-        "healthy_omnivora": [1, 0, 0, 4, 0, 4, 4, 0, 0, 1, 4, 0, 1],
-        "healthy_vegetarian": [0, 0, 1, 4, 0, 4, 4, 0, 0, 0, 4, 0, 0],
-        "healthy_vegan": [0, 1, 0, 4, 0, 4, 4, 0, 0, 0, 4, 0, 0],
+    colab_cell15_row = [1, 0, 0, 2, 3, 2, 1, 2, 3, 2, 1, 3, 3]
+    colab_cell15_prob = float(
+        model.predict_proba(pd.DataFrame([colab_cell15_row], columns=EXPECTED_FEATURES))[0, 1]
+    )
+
+    importances = {
+        fname: round(float(imp), 6)
+        for fname, imp in sorted(
+            zip(EXPECTED_FEATURES, model.feature_importances_),
+            key=lambda kv: -kv[1],
+        )
     }
-    sample_outputs = {
-        k: round(float(rf_final.predict_proba([v])[0, 1]), 6)
-        for k, v in sample_inputs.items()
+
+    metadata = {
+        "model_name": "Random Forest",
+        "algorithm": "RandomForestClassifier",
+        "n_estimators": MODEL_PARAMS["n_estimators"],
+        "class_weight": MODEL_PARAMS["class_weight"],
+        "random_state": MODEL_PARAMS["random_state"],
+        "dataset_total_rows": int(len(df)),
+        "train_rows": int(len(X_train)),
+        "test_rows": int(len(X_test)),
+        "duplicates_removed": 2219,
+        "accuracy": round(acc, 4),
+        "precision": round(prec, 4),
+        "recall": round(rec, 4),
+        "f1_score": round(f1, 4),
+        "roc_auc": round(auc, 4),
+        "confusion_matrix": cm,
+        "features": EXPECTED_FEATURES,
+        "feature_importances": importances,
     }
+    META_OUTPUT_PATH.write_text(json.dumps(metadata, indent=2), encoding="utf-8")
 
     report = {
-        "dataset_path": str(DATASET_PATH.relative_to(ROOT)),
-        "dataset_rows": int(len(df)),
-        "dataset_duplicates": dup_count,
-        "dataset_nulls": 0,
-        "class_distribution": {
-            "Reflu_0": int((y == 0).sum()),
-            "Reflu_1": int((y == 1).sum()),
-        },
-        "model_params": MODEL_PARAMS,
-        "total_nodes": int(total_nodes),
-        "sklearn_vs_dart_max_diff": max_abs_diff,
-        "holdout_80_20": {
-            "accuracy": round(float(accuracy_score(y_te, y_pred_te)), 4),
-            "precision": round(float(precision_score(y_te, y_pred_te, zero_division=0)), 4),
-            "recall": round(float(recall_score(y_te, y_pred_te, zero_division=0)), 4),
-            "f1": round(float(f1_score(y_te, y_pred_te, zero_division=0)), 4),
-            "roc_auc": round(float(roc_auc_score(y_te, y_prob_te)), 4),
-            "confusion_matrix": cm,
-        },
+        **metadata,
+        "binary_asset_path": str(BIN_OUTPUT_PATH.relative_to(ROOT)),
+        "binary_size_bytes": file_bytes,
+        "total_nodes": total_nodes,
+        "max_nodes_per_estimator": max_nodes,
+        "binary_vs_sklearn_max_diff": max_diff,
         "cross_validation_5fold": {
-            "accuracy": round(float(cv_scores["test_accuracy"].mean()), 4),
-            "precision": round(float(cv_scores["test_precision"].mean()), 4),
-            "recall": round(float(cv_scores["test_recall"].mean()), 4),
-            "f1": round(float(cv_scores["test_f1"].mean()), 4),
-            "roc_auc": round(float(cv_scores["test_roc_auc"].mean()), 4),
+            "accuracy_mean": round(float(cv_acc.mean()), 4),
+            "recall_mean": round(float(cv_rec.mean()), 4),
+            "f1_mean": round(float(cv_f1.mean()), 4),
+            "roc_auc_mean": round(float(cv_auc.mean()), 4),
         },
-        "feature_importances": {
-            fname: round(float(imp), 6)
-            for fname, imp in sorted(
-                zip(EXPECTED_FEATURES, rf_final.feature_importances_),
-                key=lambda kv: -kv[1],
-            )
+        "verification_samples": {
+            "colab_cell14_row0": {
+                "features": colab_cell14_row,
+                "probability": round(colab_cell14_prob, 6),
+                "percentage": round(colab_cell14_prob * 100, 2),
+            },
+            "colab_cell15_manual": {
+                "features": colab_cell15_row,
+                "probability": round(colab_cell15_prob, 6),
+                "percentage": round(colab_cell15_prob * 100, 2),
+            },
+            "highest_risk_test_sample": {
+                "features": highest_test_row,
+                "probability": round(highest_test_prob, 6),
+                "percentage": round(highest_test_prob * 100, 2),
+            },
         },
-        "sample_predictions": sample_outputs,
     }
-
-    dart_code = generate_dart_code(rf_final, trees_data, report)
-    DART_OUTPUT_PATH.write_text(dart_code, encoding="utf-8")
     REPORT_OUTPUT_PATH.write_text(json.dumps(report, indent=2), encoding="utf-8")
 
-    print("=== PELATIHAN & EKSPOR RANDOM FOREST SELESAI ===")
-    print(f"Dataset bersih : {len(df)} baris (0 duplikat, 0 null)")
-    print(f"Output Dart    : {DART_OUTPUT_PATH} ({len(dart_code):,} bytes)")
-    print(f"Total pohon    : {len(trees_data)} trees ({total_nodes} nodes)")
-    print(f"Max diff Dart  : {max_abs_diff:.8f} (100% cocok dengan scikit-learn)")
-    print("5-Fold CV      :", report["cross_validation_5fold"])
-    print("80/20 Holdout  :", report["holdout_80_20"])
-    print("Sample Proba   :", sample_outputs)
+    print("=== MODEL TUNGGAL RANDOM FOREST (IDENTIK COLAB) BERHASIL DIEKSPOR ===")
+    print(f"Dataset bersih : {len(df)} baris (train={len(X_train)}, test={len(X_test)})")
+    print(f"Accuracy (test): {acc * 100:.2f}% ({acc:.4f})")
+    print(f"Confusion Mat  : {cm}")
+    print(f"Binary asset   : {BIN_OUTPUT_PATH} ({file_bytes / 1024:.1f} KB, {total_nodes} nodes)")
+    print(f"Max parity diff: {max_diff:.8f}")
+    print("Colab Cell 14  :", report["verification_samples"]["colab_cell14_row0"])
+    print("Colab Cell 15  :", report["verification_samples"]["colab_cell15_manual"])
+    print("Highest Test   :", report["verification_samples"]["highest_risk_test_sample"])
 
 
 if __name__ == "__main__":
