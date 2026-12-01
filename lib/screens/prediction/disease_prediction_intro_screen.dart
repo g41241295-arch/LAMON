@@ -109,7 +109,10 @@ class DiseasePredictionIntroScreen extends StatelessWidget {
                   ),
                   child: ElevatedButton(
                     onPressed: () {
-                      Navigator.pushNamed(context, '/prediksi-penyakit/form');
+                      Navigator.pushReplacementNamed(
+                        context,
+                        '/prediksi-penyakit/form',
+                      );
                     },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.transparent,

@@ -115,12 +115,16 @@ class DoctorCard extends StatelessWidget {
                                     color: Color(0xFFF2B544),
                                   ),
                                   const SizedBox(width: 3),
-                                  Text(
-                                    'Rekomendasi',
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                      color: ConsultationTheme.goldText,
+                                  Flexible(
+                                    child: Text(
+                                      'Rekomendasi',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        color: ConsultationTheme.goldText,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -136,7 +140,7 @@ class DoctorCard extends StatelessWidget {
                                   fontWeight: FontWeight.w500,
                                 ),
                                 maxLines: 1,
-                                overflow: TextOverflow.clip,
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ],
                           ] else ...[
@@ -154,12 +158,16 @@ class DoctorCard extends StatelessWidget {
                                     ),
                                   ),
                                   const SizedBox(width: 6),
-                                  Text(
-                                    'Praktik hari ini',
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: ConsultationTheme.green,
+                                  Flexible(
+                                    child: Text(
+                                      'Praktik hari ini',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: ConsultationTheme.green,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -187,45 +195,51 @@ class DoctorCard extends StatelessWidget {
                     children: [
                       // Kolom 1: Rating
                       Expanded(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(
-                                  Icons.star_rounded,
-                                  size: 16,
-                                  color: ConsultationTheme.gold,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 2),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.star_rounded,
+                                      size: 16,
+                                      color: ConsultationTheme.gold,
+                                    ),
+                                    const SizedBox(width: 3),
+                                    Text(
+                                      doctor.ratingCount > 0
+                                          ? doctor.averageRating.toStringAsFixed(1)
+                                          : '—',
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w700,
+                                        color: ConsultationTheme.primary,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                const SizedBox(width: 3),
-                                Text(
-                                  doctor.ratingCount > 0
-                                      ? doctor.averageRating.toStringAsFixed(1)
-                                      : '—',
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
-                                    color: ConsultationTheme.primary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              doctor.ratingCount > 0
-                                  ? 'Rating (${doctor.ratingCount})'
-                                  : 'Rating',
-                              style: GoogleFonts.poppins(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w500,
-                                color: ConsultationTheme.secondaryText,
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
+                              const SizedBox(height: 2),
+                              Text(
+                                doctor.ratingCount > 0
+                                    ? 'Rating (${doctor.ratingCount})'
+                                    : 'Rating',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w500,
+                                  color: ConsultationTheme.secondaryText,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                       Container(
@@ -236,29 +250,35 @@ class DoctorCard extends StatelessWidget {
 
                       // Kolom 2: Pengalaman
                       Expanded(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              '${doctor.experienceYears} th',
-                              style: GoogleFonts.poppins(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                                color: ConsultationTheme.primary,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 2),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  '${doctor.experienceYears} th',
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                    color: ConsultationTheme.primary,
+                                  ),
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'Pengalaman',
-                              style: GoogleFonts.poppins(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w500,
-                                color: ConsultationTheme.secondaryText,
+                              const SizedBox(height: 2),
+                              Text(
+                                'Pengalaman',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w500,
+                                  color: ConsultationTheme.secondaryText,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                       Container(
@@ -269,31 +289,36 @@ class DoctorCard extends StatelessWidget {
 
                       // Kolom 3: Biaya Sesi
                       Expanded(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              formatRupiah(doctor.price),
-                              style: GoogleFonts.poppins(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: ConsultationTheme.primary,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 2),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  formatRupiah(doctor.price),
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: ConsultationTheme.primary,
+                                  ),
+                                  maxLines: 1,
+                                ),
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'per sesi',
-                              style: GoogleFonts.poppins(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w500,
-                                color: ConsultationTheme.secondaryText,
+                              const SizedBox(height: 2),
+                              Text(
+                                'per sesi',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w500,
+                                  color: ConsultationTheme.secondaryText,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ],
@@ -301,52 +326,78 @@ class DoctorCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
 
-                // ── c. Baris Jam Operasional ────────────────────────────────────
+                // ── c. Baris Jam Operasional (Responsif untuk semua lebar layar HP) ──
                 Row(
                   children: [
-                    const Icon(
-                      Icons.access_time_rounded,
-                      size: 15,
-                      color: ConsultationTheme.secondaryText,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      'JAM OPERASIONAL',
-                      style: GoogleFonts.poppins(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0.8,
-                        color: ConsultationTheme.secondaryText,
-                      ),
-                    ),
-                    const Spacer(),
-                    Text(
-                      primaryHour,
-                      style: GoogleFonts.poppins(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: ConsultationTheme.primary,
-                      ),
-                    ),
-                    if (hasMultipleHours) ...[
-                      const SizedBox(width: 6),
-                      InkWell(
-                        onTap: onTapJamLainnya,
-                        borderRadius: BorderRadius.circular(6),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                          child: Text(
-                            '+Lainnya',
-                            style: GoogleFonts.poppins(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: ConsultationTheme.teal,
-                              decoration: TextDecoration.underline,
+                    Flexible(
+                      flex: 4,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.access_time_rounded,
+                            size: 15,
+                            color: ConsultationTheme.secondaryText,
+                          ),
+                          const SizedBox(width: 5),
+                          Flexible(
+                            child: Text(
+                              'JAM OPERASIONAL',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.poppins(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: 0.4,
+                                color: ConsultationTheme.secondaryText,
+                              ),
                             ),
                           ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      flex: 5,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            Text(
+                              primaryHour,
+                              style: GoogleFonts.poppins(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: ConsultationTheme.primary,
+                              ),
+                            ),
+                            if (hasMultipleHours) ...[
+                              const SizedBox(width: 6),
+                              InkWell(
+                                onTap: onTapJamLainnya,
+                                borderRadius: BorderRadius.circular(6),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 4, vertical: 2),
+                                  child: Text(
+                                    '+Lainnya',
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: ConsultationTheme.teal,
+                                      decoration: TextDecoration.underline,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
                       ),
-                    ],
+                    ),
                   ],
                 ),
                 const SizedBox(height: 14),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../models/reflux_prediction_model.dart';
 import '../../providers/app_state.dart';
+import '../../routes/app_routes.dart';
 import '../../services/prediction_history_repository.dart';
 import '../../widgets/app_scaffold.dart';
 import 'widgets/factor_contribution_bar.dart';
@@ -82,12 +83,19 @@ class _DiseasePredictionResultScreenState
     }
   }
 
+  void _goToBeranda() {
+    TopNotification.dismiss();
+    Navigator.of(context).popUntil(
+      (route) => route.settings.name == AppRoutes.beranda || route.isFirst,
+    );
+  }
+
   void _goToHistory() {
     TopNotification.dismiss();
     Navigator.pushNamedAndRemoveUntil(
       context,
-      '/prediksi-penyakit/riwayat',
-      ModalRoute.withName('/prediksi-penyakit'),
+      AppRoutes.diseasePredictionHistory,
+      (route) => route.settings.name == AppRoutes.beranda || route.isFirst,
       arguments: {'newId': widget.result.id},
     );
   }
@@ -95,8 +103,8 @@ class _DiseasePredictionResultScreenState
   void _resetAndRetake() {
     Navigator.pushNamedAndRemoveUntil(
       context,
-      '/prediksi-penyakit/form',
-      ModalRoute.withName('/prediksi-penyakit'),
+      AppRoutes.diseasePredictionForm,
+      (route) => route.settings.name == AppRoutes.beranda || route.isFirst,
     );
   }
 
@@ -123,52 +131,58 @@ class _DiseasePredictionResultScreenState
 
   @override
   Widget build(BuildContext context) {
-    return AppScaffold(
-      backgroundGradient: const LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [
-          Color(0xFFFCFBF7),
-          Color(0xFFF7F4EB),
-          Color(0xFFF2EEDB),
-        ],
-      ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            // ─── 1. Header (Back, Yellow Pill, Spacer) ───
-            _buildHeader(),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _goToBeranda();
+      },
+      child: AppScaffold(
+        backgroundGradient: const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Color(0xFFFCFBF7),
+            Color(0xFFF7F4EB),
+            Color(0xFFF2EEDB),
+          ],
+        ),
+        body: SafeArea(
+          child: Column(
+            children: [
+              // ─── 1. Header (Back, Yellow Pill, Spacer) ───
+              _buildHeader(),
 
-            // ─── 2. Scrollable Result Content ───
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                physics: const BouncingScrollPhysics(),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const SizedBox(height: 8),
+              // ─── 2. Scrollable Result Content ───
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  physics: const BouncingScrollPhysics(),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 8),
 
-                    // Card Skor Risiko Klinis
-                    _buildScoreCard(),
-                    const SizedBox(height: 20),
+                      // Card Skor Risiko Klinis
+                      _buildScoreCard(),
+                      const SizedBox(height: 20),
 
-                    // Section Faktor yang Paling Berpengaruh
-                    _buildTopFactorsSection(),
-                    const SizedBox(height: 20),
+                      // Section Faktor yang Paling Berpengaruh
+                      _buildTopFactorsSection(),
+                      const SizedBox(height: 20),
 
-                    // Section Rekomendasi
-                    _buildRecommendationsSection(),
-                    const SizedBox(height: 24),
+                      // Section Rekomendasi
+                      _buildRecommendationsSection(),
+                      const SizedBox(height: 24),
 
-                    // Tombol Aksi
-                    _buildActionButtons(),
-                    const SizedBox(height: 24),
-                  ],
+                      // Tombol Aksi
+                      _buildActionButtons(),
+                      const SizedBox(height: 24),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -184,7 +198,7 @@ class _DiseasePredictionResultScreenState
           Align(
             alignment: Alignment.centerLeft,
             child: InkWell(
-              onTap: () => Navigator.of(context).pop(),
+              onTap: _goToBeranda,
               borderRadius: BorderRadius.circular(24),
               child: Container(
                 padding: const EdgeInsets.all(8),
@@ -418,13 +432,15 @@ class _DiseasePredictionResultScreenState
               ),
             ),
             const SizedBox(width: 10),
-            Text(
-              'Faktor Paling Berpengaruh',
-              style: GoogleFonts.poppins(
-                fontSize: 15.5,
-                fontWeight: FontWeight.w800,
-                color: Color(0xFF1C4E68),
-                letterSpacing: -0.2,
+            Expanded(
+              child: Text(
+                'Faktor Paling Berpengaruh',
+                style: GoogleFonts.poppins(
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF1C4E68),
+                  letterSpacing: -0.2,
+                ),
               ),
             ),
           ],
@@ -470,13 +486,15 @@ class _DiseasePredictionResultScreenState
               ),
             ),
             const SizedBox(width: 10),
-            Text(
-              'Rekomendasi Pola Makan',
-              style: GoogleFonts.poppins(
-                fontSize: 15.5,
-                fontWeight: FontWeight.w800,
-                color: Color(0xFF1C4E68),
-                letterSpacing: -0.2,
+            Expanded(
+              child: Text(
+                'Rekomendasi Pola Makan',
+                style: GoogleFonts.poppins(
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF1C4E68),
+                  letterSpacing: -0.2,
+                ),
               ),
             ),
           ],
@@ -612,14 +630,18 @@ class _DiseasePredictionResultScreenState
                           size: 18,
                         ),
                         const SizedBox(width: 8),
-                        Text(
-                          _isSaved
-                              ? 'Tersimpan ke Riwayat Akun'
-                              : 'Simpan ke Riwayat Akun',
-                          style: GoogleFonts.poppins(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.2,
+                        Flexible(
+                          child: Text(
+                            _isSaved
+                                ? 'Tersimpan ke Riwayat Akun'
+                                : 'Simpan ke Riwayat Akun',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.poppins(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.2,
+                            ),
                           ),
                         ),
                       ],

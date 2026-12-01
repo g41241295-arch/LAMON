@@ -616,14 +616,20 @@ class _RingkasanMakananScreenState extends State<RingkasanMakananScreen> {
     }
 
     if (_isPreviewMode && _mockCalculator != null) {
-      return AppScaffold(
-        backgroundGradient: _bgGradient,
-        body: _buildReportView(
-          _mockCalculator!,
-          isPreview: true,
-          availableDates: _mockAvailableDates,
-          selectedDate: _mockSelectedDate,
-          onDateChanged: _onSelectDate,
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _exitPreviewMode();
+        },
+        child: AppScaffold(
+          backgroundGradient: _bgGradient,
+          body: _buildReportView(
+            _mockCalculator!,
+            isPreview: true,
+            availableDates: _mockAvailableDates,
+            selectedDate: _mockSelectedDate,
+            onDateChanged: _onSelectDate,
+          ),
         ),
       );
     }

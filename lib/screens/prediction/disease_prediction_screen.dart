@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../models/reflux_prediction_model.dart';
+import '../../routes/app_routes.dart';
 import '../../services/reflux_prediction_service.dart';
 import '../../widgets/app_scaffold.dart';
 import 'widgets/step_progress_bar.dart';
@@ -94,10 +95,10 @@ class _DiseasePredictionScreenState extends State<DiseasePredictionScreen> {
         _isLoading = false;
       });
 
-      // Pindah ke Result Screen
-      Navigator.pushNamed(
+      // Pindah ke Result Screen (gantikan form agar tombol kembali tidak balik ke kuesioner)
+      Navigator.pushReplacementNamed(
         context,
-        '/prediksi-penyakit/result',
+        AppRoutes.diseasePredictionResult,
         arguments: {
           'result': result,
           'dietInput': _dietInput,
@@ -547,7 +548,7 @@ class _DiseasePredictionScreenState extends State<DiseasePredictionScreen> {
       borderRadius: BorderRadius.circular(14),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: isSelected ? const Color(0xFFF0F6F9) : Colors.white,
@@ -576,14 +577,18 @@ class _DiseasePredictionScreenState extends State<DiseasePredictionScreen> {
                   : const Color(0xFF9CB3C2),
             ),
             const SizedBox(width: 6),
-            Text(
-              label,
-              style: GoogleFonts.poppins(
-                fontSize: 13,
-                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                color: isSelected
-                    ? const Color(0xFF1C4E68)
-                    : const Color(0xFF6B8797),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.poppins(
+                  fontSize: 13,
+                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                  color: isSelected
+                      ? const Color(0xFF1C4E68)
+                      : const Color(0xFF6B8797),
+                ),
               ),
             ),
           ],
@@ -698,12 +703,16 @@ class _DiseasePredictionScreenState extends State<DiseasePredictionScreen> {
                 : Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(
-                        isLastStep ? 'Analisis Risiko Sekarang' : 'Lanjut ke Langkah Selanjutnya',
-                        style: GoogleFonts.poppins(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.2,
+                      Flexible(
+                        child: Text(
+                          isLastStep ? 'Analisis Risiko Sekarang' : 'Lanjut ke Langkah Selanjutnya',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.poppins(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.2,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 8),

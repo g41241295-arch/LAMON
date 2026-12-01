@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../constants/consultation_theme.dart';
 import '../../models/doctor_model.dart';
+import '../../routes/app_routes.dart';
 import '../../services/consultation_service.dart';
 import '../../services/doctor_service.dart';
 import '../../utils/currency_formatter.dart';
@@ -66,9 +67,10 @@ class _DetailDokterScreenState extends State<DetailDokterScreen> {
           await _consultationService.getActiveOrWaitingConsultation(doctor.id);
       if (!mounted) return;
       if (existing != null) {
-        Navigator.pushNamed(
+        Navigator.pushNamedAndRemoveUntil(
           context,
           '/konsultasi/chat/${existing.id}',
+          (route) => route.settings.name == AppRoutes.beranda || route.isFirst,
           arguments: {
             'initialConsultation': existing,
             'patientUid': existing.patientUid,
@@ -169,18 +171,22 @@ class _DetailDokterScreenState extends State<DetailDokterScreen> {
                 color: ConsultationTheme.gold,
               ),
               const SizedBox(width: 4),
-              Text(
-                doctor.ratingCount > 0
-                    ? '${doctor.averageRating.toStringAsFixed(1)} • ${doctor.ratingCount} penilaian'
-                    : 'Belum ada penilaian',
-                style: GoogleFonts.poppins(
-                  fontSize: 13,
-                  fontWeight: doctor.ratingCount > 0
-                      ? FontWeight.w700
-                      : FontWeight.w500,
-                  color: doctor.ratingCount > 0
-                      ? ConsultationTheme.primary
-                      : ConsultationTheme.secondaryText,
+              Flexible(
+                child: Text(
+                  doctor.ratingCount > 0
+                      ? '${doctor.averageRating.toStringAsFixed(1)} • ${doctor.ratingCount} penilaian'
+                      : 'Belum ada penilaian',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.poppins(
+                    fontSize: 13,
+                    fontWeight: doctor.ratingCount > 0
+                        ? FontWeight.w700
+                        : FontWeight.w500,
+                    color: doctor.ratingCount > 0
+                        ? ConsultationTheme.primary
+                        : ConsultationTheme.secondaryText,
+                  ),
                 ),
               ),
             ],
@@ -193,20 +199,29 @@ class _DetailDokterScreenState extends State<DetailDokterScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'Biaya Sesi Konsultasi',
-                  style: GoogleFonts.poppins(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: ConsultationTheme.secondaryText,
+                Expanded(
+                  child: Text(
+                    'Biaya Sesi Konsultasi',
+                    style: GoogleFonts.poppins(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: ConsultationTheme.secondaryText,
+                    ),
                   ),
                 ),
-                Text(
-                  formatRupiah(doctor.price),
-                  style: GoogleFonts.poppins(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: ConsultationTheme.teal,
+                const SizedBox(width: 8),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      formatRupiah(doctor.price),
+                      style: GoogleFonts.poppins(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: ConsultationTheme.teal,
+                      ),
+                    ),
                   ),
                 ),
               ],

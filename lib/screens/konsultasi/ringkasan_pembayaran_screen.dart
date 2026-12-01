@@ -239,30 +239,42 @@ class _RingkasanPembayaranScreenState extends State<RingkasanPembayaranScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  const Icon(
-                    Icons.access_time_rounded,
-                    size: 16,
-                    color: ConsultationTheme.secondaryText,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    'Jam Konsultasi',
-                    style: GoogleFonts.poppins(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
+              Expanded(
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.access_time_rounded,
+                      size: 16,
                       color: ConsultationTheme.secondaryText,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        'Jam Konsultasi',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.poppins(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          color: ConsultationTheme.secondaryText,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              Text(
-                _selectedTime,
-                style: GoogleFonts.poppins(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
-                  color: ConsultationTheme.primary,
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  _selectedTime,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.right,
+                  style: GoogleFonts.poppins(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: ConsultationTheme.primary,
+                  ),
                 ),
               ),
             ],
@@ -323,14 +335,17 @@ class _RingkasanPembayaranScreenState extends State<RingkasanPembayaranScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Biaya Sesi Konsultasi',
-                style: GoogleFonts.poppins(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  color: ConsultationTheme.secondaryText,
+              Expanded(
+                child: Text(
+                  'Biaya Sesi Konsultasi',
+                  style: GoogleFonts.poppins(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: ConsultationTheme.secondaryText,
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
               Text(
                 formatRupiah(_doctor.price),
                 style: GoogleFonts.poppins(
@@ -347,14 +362,17 @@ class _RingkasanPembayaranScreenState extends State<RingkasanPembayaranScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Biaya Layanan Aplikasi',
-                style: GoogleFonts.poppins(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  color: ConsultationTheme.secondaryText,
+              Expanded(
+                child: Text(
+                  'Biaya Layanan Aplikasi',
+                  style: GoogleFonts.poppins(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: ConsultationTheme.secondaryText,
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
               Text(
                 formatRupiah(ConsultationConstants.serviceFee),
                 style: GoogleFonts.poppins(
@@ -375,20 +393,29 @@ class _RingkasanPembayaranScreenState extends State<RingkasanPembayaranScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Pembayaranmu',
-                style: GoogleFonts.poppins(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w700,
-                  color: ConsultationTheme.primary,
+              Expanded(
+                child: Text(
+                  'Pembayaranmu',
+                  style: GoogleFonts.poppins(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                    color: ConsultationTheme.primary,
+                  ),
                 ),
               ),
-              Text(
-                formatRupiah(_totalFee),
-                style: GoogleFonts.poppins(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  color: ConsultationTheme.teal,
+              const SizedBox(width: 8),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    formatRupiah(_totalFee),
+                    style: GoogleFonts.poppins(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      color: ConsultationTheme.teal,
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -438,12 +465,16 @@ class _RingkasanPembayaranScreenState extends State<RingkasanPembayaranScreen> {
                     color: ConsultationTheme.secondaryText,
                   ),
                 ),
-                Text(
-                  formatRupiah(_totalFee),
-                  style: GoogleFonts.poppins(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                    color: ConsultationTheme.primary,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    formatRupiah(_totalFee),
+                    style: GoogleFonts.poppins(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      color: ConsultationTheme.primary,
+                    ),
                   ),
                 ),
               ],

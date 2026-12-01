@@ -139,27 +139,34 @@ class DiscreteLevelSlider extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFF276F8F),
-                        shape: BoxShape.circle,
+                Expanded(
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFF276F8F),
+                          shape: BoxShape.circle,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Frekuensi: $activeLabel',
-                      style: GoogleFonts.poppins(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF1C4E68),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          'Frekuensi: $activeLabel',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.poppins(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF1C4E68),
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
+                const SizedBox(width: 8),
                 Text(
                   '$clampedValue / 4',
                   style: GoogleFonts.poppins(
@@ -209,35 +216,41 @@ class DiscreteLevelSlider extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: List.generate(5, (index) {
                 final isSelected = index == clampedValue;
-                return InkWell(
-                  onTap: () => onChanged(index),
-                  borderRadius: BorderRadius.circular(8),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                    child: Column(
-                      children: [
-                        Text(
-                          '$index',
-                          style: GoogleFonts.poppins(
-                            fontSize: 12,
-                            fontWeight: isSelected ? FontWeight.w900 : FontWeight.w600,
-                            color: isSelected
-                                ? const Color(0xFF1C4E68)
-                                : const Color(0xFF9CB3C2),
+                return Expanded(
+                  child: InkWell(
+                    onTap: () => onChanged(index),
+                    borderRadius: BorderRadius.circular(8),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+                      child: Column(
+                        children: [
+                          Text(
+                            '$index',
+                            style: GoogleFonts.poppins(
+                              fontSize: 12,
+                              fontWeight: isSelected ? FontWeight.w900 : FontWeight.w600,
+                              color: isSelected
+                                  ? const Color(0xFF1C4E68)
+                                  : const Color(0xFF9CB3C2),
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 1),
-                        Text(
-                          shortLabels[index],
-                          style: GoogleFonts.poppins(
-                            fontSize: 10,
-                            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                            color: isSelected
-                                ? const Color(0xFF276F8F)
-                                : const Color(0xFF9CB3C2),
+                          const SizedBox(height: 1),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              shortLabels[index],
+                              maxLines: 1,
+                              style: GoogleFonts.poppins(
+                                fontSize: 10,
+                                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                                color: isSelected
+                                    ? const Color(0xFF276F8F)
+                                    : const Color(0xFF9CB3C2),
+                              ),
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 );

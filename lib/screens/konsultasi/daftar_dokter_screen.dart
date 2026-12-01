@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../constants/app_colors.dart';
 import '../../constants/consultation_theme.dart';
 import '../../models/doctor_model.dart';
+import '../../routes/app_routes.dart';
 import '../../services/consultation_service.dart';
 import '../../services/doctor_service.dart';
 import '../../widgets/app_scaffold.dart';
@@ -84,9 +85,10 @@ class _DaftarDokterScreenState extends State<DaftarDokterScreen> {
           await _consultationService.getActiveOrWaitingConsultation(doctor.id);
       if (!mounted) return;
       if (existing != null) {
-        Navigator.pushNamed(
+        Navigator.pushNamedAndRemoveUntil(
           context,
           '/konsultasi/chat/${existing.id}',
+          (route) => route.settings.name == AppRoutes.beranda || route.isFirst,
           arguments: {
             'initialConsultation': existing,
             'patientUid': existing.patientUid,
@@ -455,13 +457,18 @@ class _DaftarDokterScreenState extends State<DaftarDokterScreen> {
           color: isSelected ? ConsultationTheme.primary : Colors.transparent,
           borderRadius: BorderRadius.circular(26),
         ),
-        child: Text(
-          title,
-          textAlign: TextAlign.center,
-          style: GoogleFonts.poppins(
-            fontSize: 13.5,
-            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-            color: isSelected ? Colors.white : ConsultationTheme.secondaryText,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Text(
+            title,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.poppins(
+              fontSize: 13.5,
+              fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+              color: isSelected ? Colors.white : ConsultationTheme.secondaryText,
+            ),
           ),
         ),
       ),
@@ -586,12 +593,14 @@ class _JamLainnyaSheet extends StatelessWidget {
                       color: ConsultationTheme.primary,
                     ),
                     const SizedBox(width: 12),
-                    Text(
-                      h.display,
-                      style: GoogleFonts.poppins(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: ConsultationTheme.primary,
+                    Expanded(
+                      child: Text(
+                        h.display,
+                        style: GoogleFonts.poppins(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: ConsultationTheme.primary,
+                        ),
                       ),
                     ),
                   ],

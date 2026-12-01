@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "360000290906-e63r2cne3kasiult8v9i69gdffugpk13.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.lamon.lamon",
+            "certificate_hash": "c47c16d3d6a87cbcd343a884519253cd8f646bc9"
+          }
+        },
+        {
           "client_id": "360000290906-gt325rbonoqrfkspkcu2e5r1lk51v0tk.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {

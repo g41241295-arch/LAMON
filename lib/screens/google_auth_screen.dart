@@ -1,10 +1,13 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../constants/app_colors.dart';
 import '../constants/app_assets.dart';
+import '../firebase_options.dart';
 import '../providers/app_state.dart';
 import '../auth/biometric_service.dart';
 import '../widgets/top_notification.dart';
@@ -32,38 +35,125 @@ class _GoogleAuthScreenState extends State<GoogleAuthScreen> {
     }
   }
 
+  bool _isSha1OrConfigError(String text) {
+    final lower = text.toLowerCase();
+    return lower.contains('28444') ||
+        lower.contains('developer console') ||
+        lower.contains('developer_error') ||
+        lower.contains('account reauth failed') ||
+        lower.contains('[16]') ||
+        lower.contains('apiexception: 10') ||
+        lower.contains('sign_in_failed') ||
+        lower.contains('app-not-authorized') ||
+        lower.contains('invalid-app-credential');
+  }
+
+  bool _isFirebaseAuthCanceled(FirebaseAuthException e) {
+    final code = e.code.toLowerCase();
+    final msg = (e.message ?? '').toLowerCase();
+    return code == 'web-context-canceled' ||
+        code == 'canceled' ||
+        code == 'cancelled' ||
+        code == 'popup-closed-by-user' ||
+        code == 'cancelled-popup-request' ||
+        msg.contains('canceled by the user') ||
+        msg.contains('cancelled by the user');
+  }
+
+  Future<UserCredential> _authenticateWithFirebaseProvider() async {
+    final googleProvider = GoogleAuthProvider()
+      ..addScope('email')
+      ..addScope('profile')
+      ..setCustomParameters({'prompt': 'select_account'});
+
+    if (kIsWeb) {
+      return FirebaseAuth.instance.signInWithPopup(googleProvider);
+    }
+    return FirebaseAuth.instance.signInWithProvider(googleProvider);
+  }
+
   Future<void> _signInWithGoogle() async {
     setState(() {
       _isLoading = true;
     });
 
+    bool hadNativeConfigIssue = false;
+
     try {
-      // Inisialisasi GoogleSignIn hanya sekali
-      await _ensureGoogleSignInInitialized();
-
-      // Trigger the authentication flow
-      final googleUser = await GoogleSignIn.instance.authenticate();
-
-      // Obtain the auth details from the request
-      final GoogleSignInAuthentication googleAuth = googleUser.authentication;
-      final String? idToken = googleAuth.idToken;
-
-      if (idToken == null || idToken.isEmpty) {
-        throw Exception('Token ID Google tidak diperoleh.');
+      // Pastikan Firebase sudah terinisialisasi sebelum proses login
+      if (Firebase.apps.isEmpty) {
+        await Firebase.initializeApp(
+          options: DefaultFirebaseOptions.currentPlatform,
+        );
       }
 
-      // Create credential using idToken
-      final OAuthCredential credential = GoogleAuthProvider.credential(
-        idToken: idToken,
-      );
+      UserCredential userCredential;
+      String? fallbackEmail;
+      String? fallbackDisplayName;
 
-      // Sign in to Firebase Auth
-      final UserCredential userCredential =
-          await FirebaseAuth.instance.signInWithCredential(credential);
+      if (kIsWeb || !GoogleSignIn.instance.supportsAuthenticate()) {
+        // Web / platform tanpa dukungan authenticate() langsung pakai Firebase OAuth
+        userCredential = await _authenticateWithFirebaseProvider();
+      } else {
+        // Coba alur native Credential Manager terlebih dahulu
+        await _ensureGoogleSignInInitialized();
+        final attemptStart = DateTime.now();
+
+        try {
+          final googleUser = await GoogleSignIn.instance.authenticate();
+          final GoogleSignInAuthentication googleAuth = googleUser.authentication;
+          final String? idToken = googleAuth.idToken;
+
+          if (idToken == null || idToken.isEmpty) {
+            debugPrint('[GoogleAuth] ID token kosong, beralih ke Firebase OAuth provider.');
+            userCredential = await _authenticateWithFirebaseProvider();
+          } else {
+            fallbackEmail = googleUser.email;
+            fallbackDisplayName = googleUser.displayName;
+            final OAuthCredential credential = GoogleAuthProvider.credential(
+              idToken: idToken,
+            );
+            userCredential =
+                await FirebaseAuth.instance.signInWithCredential(credential);
+          }
+        } on GoogleSignInException catch (e, s) {
+          final elapsedMs =
+              DateTime.now().difference(attemptStart).inMilliseconds;
+          final desc = '${e.description ?? ''} ${e.code}';
+          debugPrint(
+            '[GoogleAuth] GoogleSignInException (${elapsedMs}ms): code=${e.code}, desc=${e.description}\n$s',
+          );
+
+          hadNativeConfigIssue = _isSha1OrConfigError(desc);
+
+          // Hanya anggap batal manual jika pengguna memang menutup dialog picker,
+          // bukan abort instan Credential Manager (< 700ms) atau error konfigurasi.
+          final isGenuineUserCancel =
+              e.code == GoogleSignInExceptionCode.canceled &&
+              !hadNativeConfigIssue &&
+              elapsedMs >= 700;
+
+          if (isGenuineUserCancel) {
+            if (!mounted) return;
+            setState(() => _isLoading = false);
+            return;
+          }
+
+          // Fallback ke Firebase OAuth (Chrome Custom Tab) agar pilihan akun Google tetap muncul
+          // pada perangkat yang bermasalah dengan Android Credential Manager.
+          debugPrint(
+            '[GoogleAuth] Native Credential Manager gagal (${e.code}), mencoba fallback Firebase OAuth...',
+          );
+          userCredential = await _authenticateWithFirebaseProvider();
+        } on UnsupportedError catch (e) {
+          debugPrint('[GoogleAuth] UnsupportedError pada native sign-in ($e), memakai fallback.');
+          userCredential = await _authenticateWithFirebaseProvider();
+        }
+      }
 
       if (userCredential.user != null) {
         final uid = userCredential.user!.uid;
-        final email = userCredential.user!.email ?? googleUser.email;
+        final email = userCredential.user!.email ?? fallbackEmail ?? '';
 
         // Simpan riwayat login ke Firestore (dibalut try-catch agar kegagalan log tidak memblokir login)
         try {
@@ -77,10 +167,12 @@ class _GoogleAuthScreenState extends State<GoogleAuthScreen> {
         }
 
         bool hasCompletedScreening = false;
+        final defaultName =
+            email.contains('@') ? email.split('@')[0] : 'Pengguna';
         String userName = userCredential.user?.displayName ??
-            googleUser.displayName ??
-            email.split('@')[0];
-        if (userName.isNotEmpty && userName == email.split('@')[0]) {
+            fallbackDisplayName ??
+            defaultName;
+        if (userName.isNotEmpty && userName == defaultName) {
           userName = userName[0].toUpperCase() + userName.substring(1);
         }
 
@@ -149,6 +241,30 @@ class _GoogleAuthScreenState extends State<GoogleAuthScreen> {
         setState(() => _isLoading = false);
         TopNotification.showError(context, 'Gagal mengautentikasi pengguna.');
       }
+    } on FirebaseAuthException catch (e, s) {
+      debugPrint(
+        '[GoogleAuth] FirebaseAuthException: code=${e.code}, msg=${e.message}\n$s',
+      );
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+      });
+
+      if (_isFirebaseAuthCanceled(e)) {
+        return;
+      }
+
+      final detail = '${e.code} ${e.message ?? ''}';
+      String msg = 'Terjadi kendala saat login dengan Google (${e.code}).';
+      if (hadNativeConfigIssue || _isSha1OrConfigError(detail)) {
+        msg = 'Gagal login Google: SHA-1 keystore laptop ini belum terdaftar di Firebase Console.';
+      } else if (e.code == 'network-request-failed') {
+        msg = 'Koneksi jaringan bermasalah. Periksa internet Anda.';
+      } else if (e.code == 'operation-not-allowed') {
+        msg = 'Login Google belum diaktifkan di Firebase Authentication.';
+      }
+
+      TopNotification.showError(context, msg);
     } on GoogleSignInException catch (e, s) {
       debugPrint('[GoogleAuth] GoogleSignInException: code=${e.code}, desc=${e.description}\n$s');
       if (!mounted) return;
@@ -156,17 +272,10 @@ class _GoogleAuthScreenState extends State<GoogleAuthScreen> {
         _isLoading = false;
       });
 
-      // Pengguna membatalkan dialog pemilihan akun
-      if (e.code == GoogleSignInExceptionCode.canceled) {
-        return;
-      }
-
       final desc = '${e.description ?? ''} ${e.code}';
       String msg = 'Terjadi kendala saat login dengan Google.';
-      if (desc.contains('10') ||
-          desc.contains('DEVELOPER_ERROR') ||
-          desc.contains('developer_error')) {
-        msg = 'Gagal (Kode 10): SHA-1 keystore belum terdaftar di Firebase Console.';
+      if (hadNativeConfigIssue || _isSha1OrConfigError(desc)) {
+        msg = 'Gagal login Google: SHA-1 keystore laptop ini belum terdaftar di Firebase Console.';
       }
 
       TopNotification.showError(context, msg);
@@ -179,11 +288,9 @@ class _GoogleAuthScreenState extends State<GoogleAuthScreen> {
 
       final errStr = e.toString();
       String msg = 'Terjadi kendala saat login dengan Google. Silakan coba kembali.';
-      if (errStr.contains('10') ||
-          errStr.contains('DEVELOPER_ERROR') ||
-          errStr.contains('sign_in_failed')) {
-        msg = 'Gagal (Kode 10): SHA-1 keystore belum terdaftar di Firebase Console.';
-      } else if (errStr.contains('network') || errStr.contains('Network')) {
+      if (hadNativeConfigIssue || _isSha1OrConfigError(errStr)) {
+        msg = 'Gagal login Google: SHA-1 keystore laptop ini belum terdaftar di Firebase Console.';
+      } else if (errStr.toLowerCase().contains('network')) {
         msg = 'Koneksi jaringan bermasalah. Periksa internet Anda.';
       }
 

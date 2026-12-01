@@ -688,38 +688,47 @@ class _RiwayatKonsultasiScreenState extends State<RiwayatKonsultasiScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const MicroLabel('KONSULTASI DOKTER'),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 7,
-                          height: 7,
-                          decoration: BoxDecoration(
-                            color: isUnpaid
-                                ? const Color(0xFFE0913A)
-                                : (isWaiting
-                                    ? ConsultationTheme.orange
-                                    : ConsultationTheme.greenDot),
-                            shape: BoxShape.circle,
+                    const Expanded(
+                      child: MicroLabel('KONSULTASI DOKTER'),
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 7,
+                            height: 7,
+                            decoration: BoxDecoration(
+                              color: isUnpaid
+                                  ? const Color(0xFFE0913A)
+                                  : (isWaiting
+                                      ? ConsultationTheme.orange
+                                      : ConsultationTheme.greenDot),
+                              shape: BoxShape.circle,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 5),
-                        Text(
-                          isUnpaid
-                              ? 'Menunggu Pembayaran'
-                              : (isWaiting ? 'Menunggu Konfirmasi' : 'Berlangsung'),
-                          style: GoogleFonts.poppins(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
-                            color: isUnpaid
-                                ? const Color(0xFFB5651D)
-                                : (isWaiting
+                          const SizedBox(width: 5),
+                          Flexible(
+                            child: Text(
+                              isUnpaid
+                                  ? 'Menunggu Pembayaran'
+                                  : (isWaiting ? 'Menunggu Konfirmasi' : 'Berlangsung'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.poppins(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: isUnpaid
                                     ? const Color(0xFFB5651D)
-                                    : ConsultationTheme.green),
+                                    : (isWaiting
+                                        ? const Color(0xFFB5651D)
+                                        : ConsultationTheme.green),
+                              ),
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ],
                 ),
@@ -892,24 +901,29 @@ class _RiwayatKonsultasiScreenState extends State<RiwayatKonsultasiScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     if (item.unreadForPatient > 0)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: ConsultationTheme.red,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          '${item.unreadForPatient} belum dibaca',
-                          style: GoogleFonts.poppins(
-                            color: Colors.white,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: ConsultationTheme.red,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            '${item.unreadForPatient} belum dibaca',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.poppins(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       )
                     else
                       const SizedBox.shrink(),
+                    const SizedBox(width: 8),
                     if (isUnpaid)
                       ElevatedButton.icon(
                         onPressed: openPayment,
@@ -996,7 +1010,10 @@ class _RiwayatKonsultasiScreenState extends State<RiwayatKonsultasiScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const MicroLabel('KONSULTASI SELESAI'),
+                const Expanded(
+                  child: MicroLabel('KONSULTASI SELESAI'),
+                ),
+                const SizedBox(width: 8),
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -1207,7 +1224,8 @@ class _RiwayatKonsultasiScreenState extends State<RiwayatKonsultasiScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 // Kiri: Penilaian
-                _buildRatingSection(context, item),
+                Expanded(child: _buildRatingSection(context, item)),
+                const SizedBox(width: 8),
 
                 // Kanan: Tombol sekunder Chat Ulang
                 OutlinedButton.icon(

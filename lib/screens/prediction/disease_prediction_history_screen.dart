@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../constants/app_colors.dart';
 import '../../models/reflux_prediction_model.dart';
 import '../../providers/app_state.dart';
+import '../../routes/app_routes.dart';
 import '../../services/prediction_history_repository.dart';
 import '../../utils/app_date_formatter.dart';
 import '../../widgets/app_scaffold.dart';
@@ -129,7 +130,7 @@ class _DiseasePredictionHistoryScreenState
   }
 
   void _startNewPrediction() {
-    Navigator.pushNamed(context, '/prediksi-penyakit/form');
+    Navigator.pushReplacementNamed(context, AppRoutes.diseasePredictionForm);
   }
 
   @override

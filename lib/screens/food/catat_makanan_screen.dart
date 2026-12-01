@@ -409,8 +409,11 @@ class _CatatMakananScreenState extends State<CatatMakananScreen> {
 
     if (!mounted) return;
     if (action == 'ringkasan') {
-      Navigator.pop(context); // kembali dari CatatMakanan
-      Navigator.pushNamed(context, AppRoutes.ringkasanMakanan);
+      Navigator.pushNamedAndRemoveUntil(
+        context,
+        AppRoutes.ringkasanMakanan,
+        (route) => route.settings.name == AppRoutes.beranda || route.isFirst,
+      );
     } else {
       Navigator.pop(context); // kembali ke halaman sebelumnya
     }

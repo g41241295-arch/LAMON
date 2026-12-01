@@ -257,12 +257,18 @@ class _PaymentSuccessScreenState extends State<PaymentSuccessScreen>
                                     fontWeight: FontWeight.w500,
                                   ),
                                 ),
-                                Text(
-                                  '${AppDateFormatter.formatDateKey(c.effectiveScheduledDate)} (${c.scheduledTime})',
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: ConsultationTheme.primary,
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    '${AppDateFormatter.formatDateKey(c.effectiveScheduledDate)} (${c.scheduledTime})',
+                                    textAlign: TextAlign.end,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: ConsultationTheme.primary,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -282,12 +288,18 @@ class _PaymentSuccessScreenState extends State<PaymentSuccessScreen>
                                     fontWeight: FontWeight.w500,
                                   ),
                                 ),
-                                Text(
-                                  formatRupiah(c.totalFee),
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                    color: ConsultationTheme.teal,
+                                const SizedBox(width: 8),
+                                Flexible(
+                                  child: Text(
+                                    formatRupiah(c.totalFee),
+                                    textAlign: TextAlign.end,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                      color: ConsultationTheme.teal,
+                                    ),
                                   ),
                                 ),
                               ],

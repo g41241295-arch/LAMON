@@ -1169,12 +1169,16 @@ class _ChatDokterScreenState extends State<ChatDokterScreen> {
                                 Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Text(
-                                      '${_consultation?.doctorSpecialty ?? "Dokter Umum"} · ',
-                                      style: GoogleFonts.poppins(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w500,
-                                        color: const Color(0xFFCFE3EE),
+                                    Flexible(
+                                      child: Text(
+                                        '${_consultation?.doctorSpecialty ?? "Dokter Umum"} · ',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: GoogleFonts.poppins(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w500,
+                                          color: const Color(0xFFCFE3EE),
+                                        ),
                                       ),
                                     ),
                                     Container(

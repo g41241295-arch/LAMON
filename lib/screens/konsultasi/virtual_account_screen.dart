@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../constants/app_colors.dart';
 import '../../constants/consultation_theme.dart';
 import '../../models/consultation_model.dart';
+import '../../routes/app_routes.dart';
 import '../../services/consultation_service.dart';
 import '../../services/payment_service.dart';
 import '../../utils/app_date_formatter.dart';
@@ -381,30 +382,47 @@ class _VirtualAccountScreenState extends State<VirtualAccountScreen>
     );
   }
 
+  void _handleBack() {
+    if (_consultation?.isPaid == true) {
+      Navigator.of(context).popUntil(
+        (route) => route.settings.name == AppRoutes.beranda || route.isFirst,
+      );
+      return;
+    }
+    Navigator.of(context).maybePop();
+  }
+
   void _onBuatPesananBaru(BuildContext context) {
     Navigator.of(context).pushNamedAndRemoveUntil(
       '/konsultasi',
-      (route) => route.settings.name == '/beranda' || route.isFirst,
+      (route) => route.settings.name == AppRoutes.beranda || route.isFirst,
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final c = _consultation;
+    final isPaid = c?.isPaid ?? false;
 
-    return AppScaffold(
-      backgroundGradient: AppColors.pageGradient,
-      appBar: ConsultationHeader(
-        title: 'Status Pembayaran',
-        isYellowPill: true,
-        rightAction: RoundHeaderAction(
-          icon: Icons.science_outlined,
-          tooltip: 'Buka Simulator Midtrans',
-          onTap: () {
-            PaymentService.instance.openExternalUrl('https://simulator.sandbox.midtrans.com/');
-          },
+    return PopScope(
+      canPop: !isPaid,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _handleBack();
+      },
+      child: AppScaffold(
+        backgroundGradient: AppColors.pageGradient,
+        appBar: ConsultationHeader(
+          title: 'Status Pembayaran',
+          isYellowPill: true,
+          onBack: _handleBack,
+          rightAction: RoundHeaderAction(
+            icon: Icons.science_outlined,
+            tooltip: 'Buka Simulator Midtrans',
+            onTap: () {
+              PaymentService.instance.openExternalUrl('https://simulator.sandbox.midtrans.com/');
+            },
+          ),
         ),
-      ),
       bottomNavigationBar:
           c != null ? SafeArea(top: false, child: _buildBottomBar(context, c)) : null,
       body: _isLoading
@@ -457,6 +475,7 @@ class _VirtualAccountScreenState extends State<VirtualAccountScreen>
                     ],
                   ),
                 ),
+      ),
     );
   }
 
@@ -568,6 +587,7 @@ class _VirtualAccountScreenState extends State<VirtualAccountScreen>
               ),
             ),
           ),
+          const SizedBox(width: 8),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
@@ -642,26 +662,33 @@ class _VirtualAccountScreenState extends State<VirtualAccountScreen>
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    Icons.account_balance_wallet_outlined,
-                    size: 15,
-                    color: Colors.white70,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    'TOTAL PEMBAYARAN',
-                    style: GoogleFonts.poppins(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 0.8,
-                      color: Colors.white.withValues(alpha: 0.90),
+              Expanded(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.account_balance_wallet_outlined,
+                      size: 15,
+                      color: Colors.white70,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        'TOTAL PEMBAYARAN',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.poppins(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.6,
+                          color: Colors.white.withValues(alpha: 0.90),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
@@ -1026,17 +1053,15 @@ class _VirtualAccountScreenState extends State<VirtualAccountScreen>
                             size: 18,
                             color: Colors.white,
                           ),
-                    label: Flexible(
-                      child: Text(
-                        _isCheckingStatus ? 'Memeriksa...' : 'Pembayaran Selesai',
-                        style: GoogleFonts.poppins(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                    label: Text(
+                      _isCheckingStatus ? 'Memeriksa...' : 'Pembayaran Selesai',
+                      style: GoogleFonts.poppins(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
                       ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: ConsultationTheme.primary,

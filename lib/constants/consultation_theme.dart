@@ -151,7 +151,7 @@ class ConsultationHeader extends StatelessWidget implements PreferredSizeWidget 
   });
 
   @override
-  Size get preferredSize => const Size.fromHeight(68);
+  Size get preferredSize => const Size.fromHeight(76);
 
   @override
   Widget build(BuildContext context) {
@@ -159,7 +159,7 @@ class ConsultationHeader extends StatelessWidget implements PreferredSizeWidget 
 
     return Container(
       color: Colors.transparent,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       child: SafeArea(
         bottom: false,
         child: Row(
@@ -200,8 +200,8 @@ class ConsultationHeader extends StatelessWidget implements PreferredSizeWidget 
               child: Center(
                 child: Container(
                   padding: EdgeInsets.symmetric(
-                    horizontal: isYellowPill ? 16 : 22,
-                    vertical: isYellowPill ? 8 : 10,
+                    horizontal: isYellowPill ? 16 : 20,
+                    vertical: isYellowPill ? 8 : 9,
                   ),
                   decoration: BoxDecoration(
                     color: isYellowPill
@@ -229,7 +229,7 @@ class ConsultationHeader extends StatelessWidget implements PreferredSizeWidget 
                       textAlign: TextAlign.center,
                       maxLines: 1,
                       style: GoogleFonts.poppins(
-                        fontSize: isYellowPill ? 14 : 16,
+                        fontSize: isYellowPill ? 14 : 15.5,
                         fontWeight:
                             isYellowPill ? FontWeight.w700 : FontWeight.w600,
                         color: isYellowPill
@@ -244,11 +244,15 @@ class ConsultationHeader extends StatelessWidget implements PreferredSizeWidget 
             ),
             const SizedBox(width: 8),
 
-            // Sisi kanan: aksi kustom (misal tombol bulat 44) atau penyeimbang invisible
-            SizedBox(
-              width: 44,
-              height: 44,
-              child: rightAction ?? const SizedBox(width: 44, height: 44),
+            // Sisi kanan: fleksibel mengikuti lebar aksi kustom (1 atau >1 ikon)
+            // dengan lebar minimum 44 agar tidak overflow di layar kecil / debug mode.
+            ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+              child: Align(
+                alignment: Alignment.centerRight,
+                widthFactor: 1.0,
+                child: rightAction ?? const SizedBox(width: 44, height: 44),
+              ),
             ),
           ],
         ),
@@ -564,12 +568,16 @@ class SecondaryButton extends StatelessWidget {
               Icon(icon, size: 16, color: ConsultationTheme.primary),
               const SizedBox(width: 6),
             ],
-            Text(
-              text,
-              style: GoogleFonts.poppins(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w600,
-                color: ConsultationTheme.primary,
+            Flexible(
+              child: Text(
+                text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.poppins(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: ConsultationTheme.primary,
+                ),
               ),
             ),
           ],
