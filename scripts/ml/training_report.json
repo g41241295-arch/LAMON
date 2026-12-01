@@ -1,0 +1,66 @@
+{
+  "dataset_path": "scripts\\ml\\reflux_dataset_clean.csv",
+  "dataset_rows": 2538,
+  "dataset_duplicates": 0,
+  "dataset_nulls": 0,
+  "class_distribution": {
+    "Reflu_0": 2075,
+    "Reflu_1": 463
+  },
+  "model_params": {
+    "n_estimators": 50,
+    "max_depth": 6,
+    "min_samples_leaf": 20,
+    "class_weight": "balanced",
+    "random_state": 42,
+    "n_jobs": 1
+  },
+  "total_nodes": 2634,
+  "sklearn_vs_dart_max_diff": 1.766136029646148e-07,
+  "holdout_80_20": {
+    "accuracy": 0.5906,
+    "precision": 0.1925,
+    "recall": 0.3871,
+    "f1": 0.2571,
+    "roc_auc": 0.5237,
+    "confusion_matrix": [
+      [
+        264,
+        151
+      ],
+      [
+        57,
+        36
+      ]
+    ]
+  },
+  "cross_validation_5fold": {
+    "accuracy": 0.6411,
+    "precision": 0.2021,
+    "recall": 0.3261,
+    "f1": 0.2494,
+    "roc_auc": 0.5222
+  },
+  "feature_importances": {
+    "salted_snacks_frequency_enc": 0.15961,
+    "alcohol_frequency_enc": 0.110828,
+    "milk_cheese_frequency_enc": 0.105252,
+    "fruit_frequency_encoded": 0.102648,
+    "red_meat_frequency_enc": 0.093391,
+    "frozen_dessert_frequency_enc": 0.090999,
+    "one_liter_of_water_a_day_frequency_enc": 0.082107,
+    "homecooked_meals_frequency_enc": 0.079641,
+    "vegetable_frequency_enc": 0.066111,
+    "high_fat_red_meat_frequency_enc": 0.048407,
+    "diet_Omn": 0.025738,
+    "diet_Vegt": 0.021914,
+    "diet_Veg": 0.013351
+  },
+  "sample_predictions": {
+    "high_risk_test": 0.676279,
+    "moderate_omnivora": 0.487648,
+    "healthy_omnivora": 0.539984,
+    "healthy_vegetarian": 0.536767,
+    "healthy_vegan": 0.526002
+  }
+}

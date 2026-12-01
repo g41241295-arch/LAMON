@@ -53,13 +53,18 @@ class RefluxPredictionService {
     );
   }
 
-  /// Menentukan 3 faktor teratas berdasarkan kombinasi feature importance dan jawaban berisiko user
+  /// Menentukan 3 faktor teratas berdasarkan kombinasi feature_importances_
+  /// hasil pelatihan model Random Forest dan jawaban berisiko user
   static List<FactorContribution> _calculateTopFactors(UserDietInput input) {
     final List<Map<String, dynamic>> evaluated = [];
+    const importances = RandomForestModel.featureImportances;
+
+    double weightOf(String key, double fallback) => importances[key] ?? fallback;
 
     // Alkohol
     if (input.alcoholFrequency >= 1) {
-      final score = 0.18 * (input.alcoholFrequency / 4.0);
+      final score =
+          weightOf('alcohol_frequency_enc', 0.11) * (input.alcoholFrequency / 4.0);
       evaluated.add({
         'featureName': 'alcohol',
         'title': 'Konsumsi Alkohol',
@@ -77,7 +82,7 @@ class RefluxPredictionService {
         'featureName': 'high_fat_meat',
         'title': 'Daging Tinggi Lemak',
         'userValueDescription': 'sering dikonsumsi',
-        'rawScore': 0.15,
+        'rawScore': weightOf('high_fat_red_meat_frequency_enc', 0.05),
         'icon': Icons.lunch_dining_rounded,
         'imagePath': 'assets/images/daging tinggi lemak.png',
       });
@@ -85,7 +90,8 @@ class RefluxPredictionService {
 
     // Camilan asin
     if (input.saltedSnacksFrequency >= 2) {
-      final score = 0.13 * (input.saltedSnacksFrequency / 4.0);
+      final score = weightOf('salted_snacks_frequency_enc', 0.16) *
+          (input.saltedSnacksFrequency / 4.0);
       evaluated.add({
         'featureName': 'salted_snacks',
         'title': 'Camilan Asin & Gurih',
@@ -99,7 +105,8 @@ class RefluxPredictionService {
 
     // Daging merah
     if (input.redMeatFrequency >= 2) {
-      final score = 0.11 * (input.redMeatFrequency / 4.0);
+      final score = weightOf('red_meat_frequency_enc', 0.09) *
+          (input.redMeatFrequency / 4.0);
       evaluated.add({
         'featureName': 'red_meat',
         'title': 'Konsumsi Daging Merah',
@@ -113,7 +120,8 @@ class RefluxPredictionService {
 
     // Kurang minum air putih
     if (input.oneLiterWaterFrequency <= 1) {
-      final score = 0.09 * (1.0 - (input.oneLiterWaterFrequency / 4.0));
+      final score = weightOf('one_liter_of_water_a_day_frequency_enc', 0.08) *
+          (1.0 - (input.oneLiterWaterFrequency / 4.0));
       evaluated.add({
         'featureName': 'low_water',
         'title': 'Kurang Minum Air Putih',
@@ -127,7 +135,8 @@ class RefluxPredictionService {
 
     // Makanan beku manis
     if (input.frozenDessertFrequency >= 2) {
-      final score = 0.08 * (input.frozenDessertFrequency / 4.0);
+      final score = weightOf('frozen_dessert_frequency_enc', 0.09) *
+          (input.frozenDessertFrequency / 4.0);
       evaluated.add({
         'featureName': 'frozen_dessert',
         'title': 'Makanan Beku Manis / Dessert',
@@ -141,7 +150,8 @@ class RefluxPredictionService {
 
     // Susu & keju berlemak
     if (input.milkCheeseFrequency >= 2) {
-      final score = 0.07 * (input.milkCheeseFrequency / 4.0);
+      final score = weightOf('milk_cheese_frequency_enc', 0.11) *
+          (input.milkCheeseFrequency / 4.0);
       evaluated.add({
         'featureName': 'milk_cheese',
         'title': 'Susu & Olahan Keju',
@@ -155,7 +165,8 @@ class RefluxPredictionService {
 
     // Kurang sayur
     if (input.vegetableFrequency <= 1) {
-      final score = 0.06 * (1.0 - (input.vegetableFrequency / 4.0));
+      final score = weightOf('vegetable_frequency_enc', 0.07) *
+          (1.0 - (input.vegetableFrequency / 4.0));
       evaluated.add({
         'featureName': 'low_veg',
         'title': 'Kurang Asupan Sayur',
@@ -169,7 +180,8 @@ class RefluxPredictionService {
 
     // Kurang buah
     if (input.fruitFrequency <= 1) {
-      final score = 0.05 * (1.0 - (input.fruitFrequency / 4.0));
+      final score = weightOf('fruit_frequency_encoded', 0.10) *
+          (1.0 - (input.fruitFrequency / 4.0));
       evaluated.add({
         'featureName': 'low_fruit',
         'title': 'Kurang Asupan Buah',
@@ -183,7 +195,8 @@ class RefluxPredictionService {
 
     // Jarang masak di rumah
     if (input.homecookedMealsFrequency <= 1) {
-      final score = 0.04 * (1.0 - (input.homecookedMealsFrequency / 4.0));
+      final score = weightOf('homecooked_meals_frequency_enc', 0.08) *
+          (1.0 - (input.homecookedMealsFrequency / 4.0));
       evaluated.add({
         'featureName': 'low_homecooked',
         'title': 'Sering Makan di Luar',

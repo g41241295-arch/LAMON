@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lamon/models/reflux_prediction_model.dart';
+import 'package:lamon/services/random_forest_model.dart';
 import 'package:lamon/services/reflux_prediction_service.dart';
 import 'package:lamon/providers/app_state.dart';
 import 'package:lamon/screens/prediction/disease_prediction_screen.dart';
@@ -74,6 +75,32 @@ void main() {
       expect(result.riskCategory, 'Risiko Tinggi');
       expect(result.topFactors.length, 3);
       expect(result.recommendations.isNotEmpty, isTrue);
+    });
+
+    test('RandomForestModel uses 50 trees trained on 2538 clean rows with exact sklearn parity', () {
+      expect(RandomForestModel.trainedSampleCount, 2538);
+      expect(RandomForestModel.treeCount, 50);
+      expect(RandomForestModel.featureImportances.length, 13);
+
+      final sumImportance = RandomForestModel.featureImportances.values
+          .reduce((a, b) => a + b);
+      expect(sumImportance, closeTo(1.0, 0.001));
+
+      // Verifikasi paritas langsung terhadap scikit-learn predict_proba (tanpa Firestore)
+      final highRiskProb = RandomForestModel.predictProbability(
+        [1, 0, 0, 0, 1, 0, 0, 4, 4, 4, 0, 4, 4],
+      );
+      expect(highRiskProb, closeTo(0.676279, 0.0001));
+
+      final moderateProb = RandomForestModel.predictProbability(
+        [1, 0, 0, 2, 1, 2, 2, 2, 2, 2, 2, 2, 3],
+      );
+      expect(moderateProb, closeTo(0.487648, 0.0001));
+
+      final healthyVeganProb = RandomForestModel.predictProbability(
+        [0, 1, 0, 4, 0, 4, 4, 0, 0, 0, 4, 0, 0],
+      );
+      expect(healthyVeganProb, closeTo(0.526002, 0.0001));
     });
 
     test('AppState saves prediction result to user history', () {
