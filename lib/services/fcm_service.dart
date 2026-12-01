@@ -92,8 +92,8 @@ class FcmService {
   }
 
   /// Logout aman (URUTAN WAJIB):
-  /// (a) arrayRemove token dari users/{uid}.fcmTokens (butuh masih login)
-  /// (b) deleteToken FCM
+  /// (a) arrayRemove token dari users/{uid}.fcmTokens (butuh masih login, dibatasi timeout singkat)
+  /// (b) deleteToken FCM dijalankan asinkron agar tidak menahan transisi UI logout
   /// (c) baru signOut di sisi pemanggil
   Future<void> cleanUpBeforeLogout(String uid) async {
     if (!_isAndroidSupported) return;
@@ -101,25 +101,38 @@ class FcmService {
     _tokenRefreshSub?.cancel();
     _tokenRefreshSub = null;
 
-    final token = _currentToken ?? await FirebaseMessaging.instance.getToken().catchError((_) => null);
+    String? token = _currentToken;
+    if (token == null || token.isEmpty) {
+      try {
+        token = await FirebaseMessaging.instance
+            .getToken()
+            .timeout(const Duration(milliseconds: 600));
+      } catch (_) {
+        token = null;
+      }
+    }
+
     if (token != null && token.isNotEmpty) {
       try {
         debugPrint('[FcmService] Menghapus token dari users/$uid...');
         await FirebaseFirestore.instance.collection('users').doc(uid).update({
           'fcmTokens': FieldValue.arrayRemove([token]),
-        }).timeout(const Duration(seconds: 4));
+        }).timeout(const Duration(milliseconds: 1200));
         debugPrint('[FcmService] Token berhasil dihapus dari Firestore.');
       } catch (e) {
         debugPrint('[FcmService] Gagal menghapus token Firestore sebelum logout: $e');
       }
     }
 
-    try {
-      await FirebaseMessaging.instance.deleteToken().timeout(const Duration(seconds: 3));
-      debugPrint('[FcmService] Device token deleted.');
-    } catch (e) {
-      debugPrint('[FcmService] Gagal deleteToken: $e');
-    }
+    // deleteToken tidak memerlukan sesi FirebaseAuth aktif, jalankan di background agar logout instan
+    unawaited(
+      FirebaseMessaging.instance
+          .deleteToken()
+          .timeout(const Duration(seconds: 3))
+          .catchError((e) {
+        debugPrint('[FcmService] Gagal deleteToken: $e');
+      }),
+    );
 
     _currentToken = null;
   }

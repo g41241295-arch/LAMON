@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
@@ -214,19 +215,43 @@ class BiometricService {
     BuildContext context, {
     required String uid,
   }) async {
-    try {
-      if (uid.isNotEmpty) {
-        await FcmService.instance.cleanUpBeforeLogout(uid);
-        await clearBiometricForUser(uid);
+    if (uid.isNotEmpty) {
+      try {
+        await FcmService.instance
+            .cleanUpBeforeLogout(uid)
+            .timeout(const Duration(seconds: 2));
+      } catch (e) {
+        debugPrint('[BiometricService] Error cleanup FCM saat logout: $e');
       }
-      await MealReminderService.instance.cancelAlarmsForLogout();
-      await FirebaseAuth.instance.signOut();
-      await GoogleSignIn.instance.signOut();
-    } catch (e) {
-      debugPrint('[BiometricService] Error saat logout eksplisit: $e');
+      try {
+        await clearBiometricForUser(uid);
+      } catch (_) {}
     }
+
+    try {
+      await MealReminderService.instance
+          .cancelAlarmsForLogout()
+          .timeout(const Duration(seconds: 2));
+    } catch (_) {}
+
+    try {
+      await FirebaseAuth.instance
+          .signOut()
+          .timeout(const Duration(seconds: 2));
+    } catch (e) {
+      debugPrint('[BiometricService] Error signOut saat logout eksplisit: $e');
+    }
+
+    try {
+      unawaited(GoogleSignIn.instance.signOut().catchError((_) {}));
+    } catch (_) {}
+
     if (!context.mounted) return;
-    Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
+    try {
+      AppState.of(context).logout();
+    } catch (_) {}
+    Navigator.of(context, rootNavigator: true)
+        .pushNamedAndRemoveUntil('/login', (route) => false);
   }
 
   /// Dipanggil saat splash screen selesai.

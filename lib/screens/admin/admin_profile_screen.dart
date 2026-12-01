@@ -1,5 +1,9 @@
+import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+import '../../providers/app_state.dart';
+import '../../routes/app_routes.dart';
 import '../../services/profile_photo_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -30,6 +34,7 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
   bool _isLoading = true;
   bool _isSaving = false;
   bool _isUploadingPhoto = false;
+  bool _isLoggingOut = false;
 
   @override
   void initState() {
@@ -481,6 +486,9 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
   }
 
   Future<void> _confirmLogout() async {
+    if (_isLoggingOut) return;
+    FocusScope.of(context).unfocus();
+
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -511,15 +519,35 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
         ],
       ),
     );
-    if (confirmed == true && mounted) {
-      final uid = FirebaseAuth.instance.currentUser?.uid;
-      if (uid != null) {
-        await FcmService.instance.cleanUpBeforeLogout(uid);
-      }
-      await FirebaseAuth.instance.signOut();
-      if (mounted) {
-        Navigator.of(context).pushNamedAndRemoveUntil('/login', (route) => false);
-      }
+    if (confirmed != true || !mounted || _isLoggingOut) return;
+
+    setState(() => _isLoggingOut = true);
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+
+    if (uid != null) {
+      try {
+        await FcmService.instance
+            .cleanUpBeforeLogout(uid)
+            .timeout(const Duration(seconds: 2));
+      } catch (_) {}
+    }
+
+    try {
+      await FirebaseAuth.instance
+          .signOut()
+          .timeout(const Duration(seconds: 2));
+    } catch (_) {}
+
+    try {
+      unawaited(GoogleSignIn.instance.signOut().catchError((_) {}));
+    } catch (_) {}
+
+    if (mounted) {
+      try {
+        AppState.of(context).logout();
+      } catch (_) {}
+      Navigator.of(context, rootNavigator: true)
+          .pushNamedAndRemoveUntil(AppRoutes.login, (route) => false);
     }
   }
 
@@ -1092,14 +1120,23 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
                         width: double.infinity,
                         height: 50,
                         child: OutlinedButton.icon(
-                          onPressed: _confirmLogout,
-                          icon: const Icon(
-                            Icons.logout_rounded,
-                            color: Color(0xFFD32F2F),
-                            size: 18,
-                          ),
+                          onPressed: _isLoggingOut ? null : _confirmLogout,
+                          icon: _isLoggingOut
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Color(0xFFD32F2F),
+                                  ),
+                                )
+                              : const Icon(
+                                  Icons.logout_rounded,
+                                  color: Color(0xFFD32F2F),
+                                  size: 18,
+                                ),
                           label: Text(
-                            'Keluar dari Akun Admin',
+                            _isLoggingOut ? 'Keluar...' : 'Keluar dari Akun Admin',
                             style: GoogleFonts.poppins(
                               color: const Color(0xFFD32F2F),
                               fontSize: 14,

@@ -24,29 +24,44 @@ class MealSessionTab extends StatelessWidget {
   });
 
   /// Deteksi tab aktif default berdasarkan jam perangkat saat ini.
-  static MealSession detectCurrentSession() {
-    final hour = DateTime.now().hour;
-    final minute = DateTime.now().minute;
-    final totalMinutes = hour * 60 + minute;
+  static MealSession detectCurrentSession([DateTime? now]) {
+    final dt = now ?? DateTime.now();
+    final totalMinutes = dt.hour * 60 + dt.minute;
 
-    // Sarapan: 06.00–09.29 → 360–569 menit
-    if (totalMinutes >= 360 && totalMinutes < 570) {
+    // Sebelum 10.00 (termasuk Sarapan 06.00–09.29 dan jeda sebelum Makan Siang)
+    if (totalMinutes < 600) {
       return MealSession.sarapan;
     }
     // Makan Siang: 10.00–15.59 → 600–959 menit
-    if (totalMinutes >= 600 && totalMinutes < 960) {
+    if (totalMinutes < 960) {
       return MealSession.makanSiang;
     }
-    // Makan Malam: 16.00–20.00 → 960–1200 menit
-    if (totalMinutes >= 960 && totalMinutes <= 1200) {
-      return MealSession.makanMalam;
-    }
-    // Default fallback (di luar jam yang ditentukan)
-    if (totalMinutes < 360) return MealSession.sarapan;
+    // Makan Malam: 16.00 ke atas → >= 960 menit
     return MealSession.makanMalam;
   }
 
-  String _getTimeRange(MealSession session) {
+  /// Mengembalikan `true` jika waktu pengisian untuk [session] sudah terlewat:
+  /// - Saat sudah masuk waktu Makan Siang (>= 10.00): Sarapan tidak dapat diisi.
+  /// - Saat sudah masuk waktu Makan Malam (>= 16.00): Sarapan & Makan Siang tidak dapat diisi.
+  static bool isSessionExpired(MealSession session, [DateTime? now]) {
+    final current = detectCurrentSession(now);
+    return session.index < current.index;
+  }
+
+  /// Mengembalikan `true` jika waktu pengisian untuk [session] belum tiba:
+  /// - Saat waktu Sarapan (< 10.00): Makan Siang & Makan Malam belum dapat diisi.
+  /// - Saat waktu Makan Siang (10.00–15.59): Makan Malam belum dapat diisi.
+  static bool isSessionUpcoming(MealSession session, [DateTime? now]) {
+    final current = detectCurrentSession(now);
+    return session.index > current.index;
+  }
+
+  /// Mengembalikan `true` jika [session] bukan sesi waktu makan yang sedang berlangsung.
+  static bool isSessionLockedByTime(MealSession session, [DateTime? now]) {
+    return session != detectCurrentSession(now);
+  }
+
+  static String getTimeRange(MealSession session) {
     switch (session) {
       case MealSession.sarapan:
         return '06.00-09.29';
@@ -79,6 +94,8 @@ class MealSessionTab extends StatelessWidget {
       child: Row(
         children: MealSession.values.map((session) {
           final isActive = session == activeSession;
+          final isSubmitted = submittedMap[session] == true;
+          final isLocked = !isSubmitted && isSessionLockedByTime(session);
 
           return Expanded(
             child: GestureDetector(
@@ -124,24 +141,45 @@ class MealSessionTab extends StatelessWidget {
                         fontWeight: isActive
                             ? FontWeight.w700
                             : FontWeight.w500,
-                        color: isActive
-                            ? const Color(0xFF1C4E68)
-                            : const Color(0xFF7C8E97),
+                        color: isLocked
+                            ? const Color(0xFF9CB3C2)
+                            : (isActive
+                                ? const Color(0xFF1C4E68)
+                                : const Color(0xFF7C8E97)),
                       ),
                     ),
                     const SizedBox(height: 2),
-                    Text(
-                      _getTimeRange(session),
-                      textAlign: TextAlign.center,
-                      style: GoogleFonts.poppins(
-                        fontSize: 10.5,
-                        fontWeight: isActive
-                            ? FontWeight.w600
-                            : FontWeight.w500,
-                        color: isActive
-                            ? const Color(0xFF276F8F)
-                            : const Color(0xFF9CB3C2),
-                      ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (isLocked) ...[
+                          const Icon(
+                            Icons.lock_outline_rounded,
+                            size: 11,
+                            color: Color(0xFF9CB3C2),
+                          ),
+                          const SizedBox(width: 3),
+                        ],
+                        Flexible(
+                          child: Text(
+                            getTimeRange(session),
+                            textAlign: TextAlign.center,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.poppins(
+                              fontSize: 10.5,
+                              fontWeight: isActive
+                                  ? FontWeight.w600
+                                  : FontWeight.w500,
+                              color: isLocked
+                                  ? const Color(0xFF9CB3C2)
+                                  : (isActive
+                                      ? const Color(0xFF276F8F)
+                                      : const Color(0xFF9CB3C2)),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
