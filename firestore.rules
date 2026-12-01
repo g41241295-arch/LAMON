@@ -72,6 +72,12 @@ service cloud.firestore {
         allow read, write: if isSignedIn() && request.auth.uid == userId;
       }
 
+      // Ringkasan nutrisi harian per tanggal
+      match /nutrition_summaries/{tanggal=**} {
+        allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+        allow write: if isSignedIn() && request.auth.uid == userId;
+      }
+
       // Riwayat prediksi refluks (DOKTER TIDAK BOLEH MEMBACA)
       match /prediction_history/{historyId=**} {
         allow read, write: if isSignedIn() && request.auth.uid == userId;
@@ -452,6 +458,34 @@ service cloud.firestore {
         request.resource.data.riskPercentage is number &&
         request.resource.data.riskPercentage >= 0 &&
         request.resource.data.riskPercentage <= 100;
+
+      allow delete: if isSignedIn() && (
+        isAdmin() ||
+        resource.data.userId == request.auth.uid
+      );
+    }
+
+    // ── 13. Koleksi Ringkasan Nutrisi Harian ──────────────────────────────
+    // Path: /ringkasan_nutrisi_harian/{summaryId}
+    // Menyimpan hasil persentase dan evaluasi nutrisi harian yang dihitung
+    // dari catatan makanan (Sarapan, Makan Siang, Makan Malam) per tanggal.
+    match /ringkasan_nutrisi_harian/{summaryId} {
+      allow read: if isSignedIn() && (
+        isAdmin() ||
+        resource == null ||
+        resource.data.userId == request.auth.uid
+      );
+
+      allow create, update: if isSignedIn() &&
+        request.resource.data.userId == request.auth.uid &&
+        request.resource.data.tanggal is string &&
+        request.resource.data.totalEntries is int &&
+        request.resource.data.totalEntries >= 0 &&
+        request.resource.data.asupanNutrisi is map &&
+        request.resource.data.lambungRisk is map &&
+        request.resource.data.jenisMakananPercentage is map &&
+        request.resource.data.minumanPercentage is map &&
+        request.resource.data.bebanHarian is map;
 
       allow delete: if isSignedIn() && (
         isAdmin() ||

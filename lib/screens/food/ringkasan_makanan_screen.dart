@@ -4,14 +4,23 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:percent_indicator/percent_indicator.dart';
 import '../../constants/app_colors.dart';
 import '../../models/food_entry_model.dart';
+import '../../models/nutrition_summary_record.dart';
 import '../../routes/app_routes.dart';
 import '../../services/food_entry_service.dart';
+import '../../services/nutrition_summary_repository.dart';
 import '../../utils/food_summary_calculator.dart';
 import '../../widgets/app_scaffold.dart';
 import '../../widgets/primary_button.dart';
 
 /// Flag untuk mengaktifkan/menonaktifkan tombol "Lihat Contoh Tampilan".
 const bool kTampilkanContohRingkasan = true;
+
+enum _FirebaseSyncState {
+  idle,
+  syncing,
+  synced,
+  failed,
+}
 
 class RingkasanMakananScreen extends StatefulWidget {
   const RingkasanMakananScreen({super.key});
@@ -32,28 +41,36 @@ class _RingkasanMakananScreenState extends State<RingkasanMakananScreen> {
   );
 
   final FoodEntryService _service = FoodEntryService();
+  final NutritionSummaryRepository _summaryRepo = NutritionSummaryRepository();
 
   bool _isLoading = true;
   bool _isError = false;
   String? _errorCode;
   String? _errorMessage;
 
-  FoodSummaryCalculator? _calculator;
-  FoodSummaryCalculator? _mockCalculator;
+  _FirebaseSyncState _syncState = _FirebaseSyncState.idle;
+  String? _syncErrorMessage;
 
-  /// Semua entri yang didapatkan dari query
+  /// Semua entri mentah dari Firestore (`users/{uid}/food_entries`)
   List<FoodEntry> _allEntries = [];
 
-  /// Daftar tanggal unik (format 'yyyy-MM-dd') yang memiliki catatan, terurut descending
+  /// Peta ringkasan nutrisi harian per tanggal ('yyyy-MM-dd')
+  Map<String, NutritionSummaryRecord> _summariesByDate = {};
+
+  /// Daftar tanggal unik (format 'yyyy-MM-dd') yang memiliki ringkasan, terurut descending
   List<String> _availableDates = [];
 
   /// Tanggal yang sedang ditampilkan
   String? _selectedDate;
 
+  /// Ringkasan yang sedang ditampilkan (data real)
+  NutritionSummaryRecord? _currentSummary;
+
   bool _isPreviewMode = false;
-  List<FoodEntry> _mockEntries = [];
+  Map<String, NutritionSummaryRecord> _mockSummariesByDate = {};
   List<String> _mockAvailableDates = [];
   String? _mockSelectedDate;
+  NutritionSummaryRecord? _mockCurrentSummary;
 
   @override
   void initState() {
@@ -68,14 +85,35 @@ class _RingkasanMakananScreenState extends State<RingkasanMakananScreen> {
       _errorCode = null;
       _errorMessage = null;
       _isPreviewMode = false;
+      _syncState = _FirebaseSyncState.idle;
+      _syncErrorMessage = null;
     });
 
-    final result = await _service.getEntriesForSummary();
+    final results = await Future.wait<dynamic>([
+      _service.getEntriesForSummary(),
+      _summaryRepo.fetchAllSafe(),
+    ]);
 
     if (!mounted) return;
 
+    final result = results[0] as FoodSummaryQueryResult;
+    final savedSummaries = results[1] as List<NutritionSummaryRecord>;
+    final existingByDate = <String, NutritionSummaryRecord>{
+      for (final record in savedSummaries) record.tanggal: record,
+    };
+
     switch (result) {
       case FoodSummaryFailure(:final code, :final message):
+        // Jika query food_entries gagal tetapi sudah ada ringkasan tersimpan di Firestore,
+        // tetap tampilkan ringkasan dari Firebase agar pengguna tidak kehilangan data.
+        if (existingByDate.isNotEmpty) {
+          _applyLoadedSummaries(
+            allEntries: const [],
+            summariesByDate: existingByDate,
+            syncState: _FirebaseSyncState.synced,
+          );
+          return;
+        }
         debugPrint('[RingkasanMakanan] Error query Firestore: [$code] $message');
         setState(() {
           _isLoading = false;
@@ -86,108 +124,202 @@ class _RingkasanMakananScreenState extends State<RingkasanMakananScreen> {
         break;
 
       case FoodSummaryEmpty():
+        if (existingByDate.isNotEmpty) {
+          _applyLoadedSummaries(
+            allEntries: const [],
+            summariesByDate: existingByDate,
+            syncState: _FirebaseSyncState.synced,
+          );
+          return;
+        }
         debugPrint('[RingkasanMakanan] Entri dimuat: 0 → Status: Kosong');
         setState(() {
           _isLoading = false;
           _allEntries = [];
+          _summariesByDate = {};
           _availableDates = [];
           _selectedDate = null;
-          _calculator = null;
+          _currentSummary = null;
         });
         break;
 
       case FoodSummarySuccess(:final entries):
-        final todayStr = FoodEntryService.todayString();
+        final grouped = <String, List<FoodEntry>>{};
+        for (final entry in entries) {
+          if (entry.tanggal.isEmpty) continue;
+          grouped.putIfAbsent(entry.tanggal, () => []).add(entry);
+        }
 
-        // Ambil semua tanggal unik terurut descending (terbaru di depan)
-        final dates = entries
-            .map((e) => e.tanggal)
-            .where((t) => t.isNotEmpty)
-            .toSet()
-            .toList()
-          ..sort((a, b) => b.compareTo(a));
+        final mergedSummaries = <String, NutritionSummaryRecord>{
+          ...existingByDate,
+        };
 
-        if (dates.isEmpty) {
+        final uid = _summaryRepo.currentUserId ?? '';
+        for (final mapEntry in grouped.entries) {
+          final date = mapEntry.key;
+          final dayEntries = mapEntry.value;
+          final calc = FoodSummaryCalculator(
+            entries: dayEntries,
+            uniqueDates: [date],
+          );
+          mergedSummaries[date] = NutritionSummaryRecord.fromCalculator(
+            tanggal: date,
+            calculator: calc,
+            userId: uid,
+            updatedAt: DateTime.now(),
+          );
+        }
+
+        if (mergedSummaries.isEmpty) {
           setState(() {
             _isLoading = false;
             _allEntries = [];
+            _summariesByDate = {};
             _availableDates = [];
             _selectedDate = null;
-            _calculator = null;
+            _currentSummary = null;
           });
           return;
         }
 
-        // Tentukan tanggal yang ditampilkan:
-        // 1. Jika user sudah memilih tanggal tertentu dan tanggal itu masih ada, pertahankan.
-        // 2. Jika hari ini ada catatan makanan, prioritaskan hari ini.
-        // 3. Jika hari ini belum ada catatan, tampilkan tanggal terbaru yang memiliki catatan.
-        String chosenDate;
-        if (_selectedDate != null && dates.contains(_selectedDate)) {
-          chosenDate = _selectedDate!;
-        } else if (dates.contains(todayStr)) {
-          chosenDate = todayStr;
-        } else {
-          chosenDate = dates.first;
-        }
-
-        final dayEntries = entries.where((e) => e.tanggal == chosenDate).toList();
-        final calc = FoodSummaryCalculator(
-          entries: dayEntries,
-          uniqueDates: [chosenDate],
+        _applyLoadedSummaries(
+          allEntries: entries,
+          summariesByDate: mergedSummaries,
+          syncState: _FirebaseSyncState.syncing,
         );
 
-        debugPrint('[RingkasanMakanan] Tanggal dipilih: $chosenDate, entri: ${dayEntries.length}');
-
-        setState(() {
-          _isLoading = false;
-          _allEntries = entries;
-          _availableDates = dates;
-          _selectedDate = chosenDate;
-          _calculator = calc;
-        });
+        // Sinkronkan semua ringkasan harian (yang baru/berubah) ke Firebase Firestore
+        await _syncSummariesToFirebase(
+          entries: entries,
+          existingByDate: existingByDate,
+        );
         break;
+    }
+  }
+
+  void _applyLoadedSummaries({
+    required List<FoodEntry> allEntries,
+    required Map<String, NutritionSummaryRecord> summariesByDate,
+    required _FirebaseSyncState syncState,
+  }) {
+    final todayStr = FoodEntryService.todayString();
+    final dates = summariesByDate.keys.toList()
+      ..sort((a, b) => b.compareTo(a));
+
+    // Tentukan tanggal yang ditampilkan:
+    // 1. Jika user sudah memilih tanggal tertentu dan tanggal itu masih ada, pertahankan.
+    // 2. Jika hari ini ada catatan makanan, prioritaskan hari ini.
+    // 3. Jika hari ini belum ada catatan, tampilkan tanggal terbaru yang memiliki catatan.
+    String chosenDate;
+    if (_selectedDate != null && dates.contains(_selectedDate)) {
+      chosenDate = _selectedDate!;
+    } else if (dates.contains(todayStr)) {
+      chosenDate = todayStr;
+    } else {
+      chosenDate = dates.first;
+    }
+
+    final chosenSummary = summariesByDate[chosenDate];
+    debugPrint(
+      '[RingkasanMakanan] Tanggal dipilih: $chosenDate, entri: ${chosenSummary?.totalEntries ?? 0}',
+    );
+
+    setState(() {
+      _isLoading = false;
+      _allEntries = allEntries;
+      _summariesByDate = summariesByDate;
+      _availableDates = dates;
+      _selectedDate = chosenDate;
+      _currentSummary = chosenSummary;
+      _syncState = syncState;
+      _syncErrorMessage = null;
+    });
+  }
+
+  Future<void> _syncSummariesToFirebase({
+    required List<FoodEntry> entries,
+    Map<String, NutritionSummaryRecord>? existingByDate,
+  }) async {
+    if (!_summaryRepo.isFirebaseAvailable || !_summaryRepo.isAuthenticated) {
+      if (!mounted) return;
+      setState(() {
+        _syncState = _FirebaseSyncState.idle;
+      });
+      return;
+    }
+
+    if (mounted && _syncState != _FirebaseSyncState.syncing) {
+      setState(() {
+        _syncState = _FirebaseSyncState.syncing;
+        _syncErrorMessage = null;
+      });
+    }
+
+    try {
+      await _summaryRepo.syncAllDailySummaries(
+        allEntries: entries,
+        existingByDate: existingByDate,
+      );
+      if (!mounted) return;
+      setState(() {
+        _syncState = _FirebaseSyncState.synced;
+        _syncErrorMessage = null;
+      });
+    } catch (e) {
+      debugPrint('[RingkasanMakanan] Gagal sinkronisasi ringkasan ke Firebase: $e');
+      if (!mounted) return;
+      setState(() {
+        _syncState = _FirebaseSyncState.failed;
+        _syncErrorMessage = e.toString();
+      });
     }
   }
 
   void _onSelectDate(String date) {
     if (_isPreviewMode) {
-      final dayEntries = _mockEntries.where((e) => e.tanggal == date).toList();
       setState(() {
         _mockSelectedDate = date;
-        _mockCalculator = FoodSummaryCalculator(
-          entries: dayEntries,
-          uniqueDates: [date],
-        );
+        _mockCurrentSummary = _mockSummariesByDate[date];
       });
     } else {
-      final dayEntries = _allEntries.where((e) => e.tanggal == date).toList();
       setState(() {
         _selectedDate = date;
-        _calculator = FoodSummaryCalculator(
-          entries: dayEntries,
-          uniqueDates: [date],
-        );
+        _currentSummary = _summariesByDate[date];
       });
     }
   }
 
   void _activatePreviewMode() {
     final mockEntries = _generateMockEntries();
-    final mockDates = mockEntries.map((e) => e.tanggal).toSet().toList()
+    final grouped = <String, List<FoodEntry>>{};
+    for (final entry in mockEntries) {
+      grouped.putIfAbsent(entry.tanggal, () => []).add(entry);
+    }
+
+    final mockSummaries = <String, NutritionSummaryRecord>{};
+    for (final mapEntry in grouped.entries) {
+      final date = mapEntry.key;
+      final calc = FoodSummaryCalculator(
+        entries: mapEntry.value,
+        uniqueDates: [date],
+      );
+      mockSummaries[date] = NutritionSummaryRecord.fromCalculator(
+        tanggal: date,
+        calculator: calc,
+        userId: 'mock_user',
+      );
+    }
+
+    final mockDates = mockSummaries.keys.toList()
       ..sort((a, b) => b.compareTo(a)); // descending
-    final initialDate = mockDates.isNotEmpty ? mockDates.first : FoodEntryService.todayString();
-    final dayEntries = mockEntries.where((e) => e.tanggal == initialDate).toList();
-    final calc = FoodSummaryCalculator(
-      entries: dayEntries,
-      uniqueDates: [initialDate],
-    );
+    final initialDate =
+        mockDates.isNotEmpty ? mockDates.first : FoodEntryService.todayString();
 
     setState(() {
-      _mockEntries = mockEntries;
+      _mockSummariesByDate = mockSummaries;
       _mockAvailableDates = mockDates;
       _mockSelectedDate = initialDate;
-      _mockCalculator = calc;
+      _mockCurrentSummary = mockSummaries[initialDate];
       _isPreviewMode = true;
     });
   }
@@ -195,8 +327,8 @@ class _RingkasanMakananScreenState extends State<RingkasanMakananScreen> {
   void _exitPreviewMode() {
     setState(() {
       _isPreviewMode = false;
-      _mockCalculator = null;
-      _mockEntries = [];
+      _mockCurrentSummary = null;
+      _mockSummariesByDate = {};
       _mockAvailableDates = [];
       _mockSelectedDate = null;
     });
@@ -615,11 +747,11 @@ class _RingkasanMakananScreenState extends State<RingkasanMakananScreen> {
       );
     }
 
-    if (_isPreviewMode && _mockCalculator != null) {
+    if (_isPreviewMode && _mockCurrentSummary != null) {
       return AppScaffold(
         backgroundGradient: _bgGradient,
         body: _buildReportView(
-          _mockCalculator!,
+          _mockCurrentSummary!,
           isPreview: true,
           availableDates: _mockAvailableDates,
           selectedDate: _mockSelectedDate,
@@ -628,11 +760,11 @@ class _RingkasanMakananScreenState extends State<RingkasanMakananScreen> {
       );
     }
 
-    if (_calculator != null) {
+    if (_currentSummary != null) {
       return AppScaffold(
         backgroundGradient: _bgGradient,
         body: _buildReportView(
-          _calculator!,
+          _currentSummary!,
           isPreview: false,
           availableDates: _availableDates,
           selectedDate: _selectedDate,
@@ -649,7 +781,7 @@ class _RingkasanMakananScreenState extends State<RingkasanMakananScreen> {
 
   // ─── Header Universal (Sesuai Gaya Halaman Catat Makanan) ─────────────────
   Widget _buildScreenHeader({
-    FoodSummaryCalculator? calc,
+    NutritionSummaryRecord? summary,
     VoidCallback? onBack,
     List<String> availableDates = const [],
     String? selectedDate,
@@ -734,7 +866,7 @@ class _RingkasanMakananScreenState extends State<RingkasanMakananScreen> {
               ],
             ),
           ),
-          if (calc != null) ...[
+          if (summary != null) ...[
             const SizedBox(height: 14),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 2),
@@ -782,7 +914,7 @@ class _RingkasanMakananScreenState extends State<RingkasanMakananScreen> {
                               size: 13, color: Color(0xFF276F8F)),
                           const SizedBox(width: 6),
                           Text(
-                            calc.dateRangeString,
+                            summary.dateLabel,
                             style: GoogleFonts.poppins(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w700,
@@ -802,7 +934,7 @@ class _RingkasanMakananScreenState extends State<RingkasanMakananScreen> {
                               ),
                             ),
                             child: Text(
-                              '${calc.totalEntries} kali makan',
+                              '${summary.totalEntries} kali makan',
                               style: GoogleFonts.poppins(
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w600,
@@ -1047,181 +1179,281 @@ class _RingkasanMakananScreenState extends State<RingkasanMakananScreen> {
 
   // ─── 3. State Siap / Laporan Lengkap (Termasuk Mode Preview) ───────────────
   Widget _buildReportView(
-    FoodSummaryCalculator calc, {
+    NutritionSummaryRecord summary, {
     required bool isPreview,
     List<String> availableDates = const [],
     String? selectedDate,
     ValueChanged<String>? onDateChanged,
   }) {
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.only(bottom: 40),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildScreenHeader(
-              calc: calc,
-              onBack: isPreview ? _exitPreviewMode : null,
-              availableDates: availableDates,
-              selectedDate: selectedDate,
-              onDateChanged: onDateChanged,
-            ),
+    final scrollContent = SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.only(bottom: 40),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildScreenHeader(
+            summary: summary,
+            onBack: isPreview ? _exitPreviewMode : null,
+            availableDates: availableDates,
+            selectedDate: selectedDate,
+            onDateChanged: onDateChanged,
+          ),
 
-            // Banner Simulasi (Khusus Mode Contoh)
-            if (isPreview) ...[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                child: Container(
-                  width: double.infinity,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFFF7D6),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: const Color(0xFFE8DCAB),
-                      width: 1.2,
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.info_outline_rounded,
-                          size: 18, color: AppColors.brownDark),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          'Contoh tampilan dengan data simulasi, bukan catatan Anda.',
-                          style: GoogleFonts.poppins(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.brownDark,
-                          ),
-                        ),
-                      ),
-                      InkWell(
-                        onTap: _exitPreviewMode,
-                        borderRadius: BorderRadius.circular(12),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 4),
-                          child: Text(
-                            'Tutup',
-                            style: GoogleFonts.poppins(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: const Color(0xFF1C4E68),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+          // Status Sinkronisasi Firebase (Khusus Data Real)
+          if (!isPreview && _syncState != _FirebaseSyncState.idle)
+            _buildFirebaseSyncBadge(),
+
+          // Banner Simulasi (Khusus Mode Contoh)
+          if (isPreview) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+              child: Container(
+                width: double.infinity,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF7D6),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: const Color(0xFFE8DCAB),
+                    width: 1.2,
                   ),
                 ),
-              ),
-            ],
-
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18),
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 250),
-                switchInCurve: Curves.easeOutCubic,
-                switchOutCurve: Curves.easeInCubic,
-                transitionBuilder: (Widget child, Animation<double> animation) {
-                  return FadeTransition(
-                    opacity: animation,
-                    child: child,
-                  );
-                },
-                child: KeyedSubtree(
-                  key: ValueKey<String>(
-                      selectedDate ?? 'report_${calc.totalEntries}'),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const SizedBox(height: 8),
-
-                      // 1. Status Kesehatan Lambung (Hero Health Card)
-                      _buildSectionHeader(
-                        Icons.health_and_safety_rounded,
-                        'Status Kesehatan Lambung',
+                child: Row(
+                  children: [
+                    const Icon(Icons.info_outline_rounded,
+                        size: 18, color: AppColors.brownDark),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Contoh tampilan dengan data simulasi, bukan catatan Anda.',
+                        style: GoogleFonts.poppins(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.brownDark,
+                        ),
                       ),
-                      _buildStatusLambungCard(calc),
-                      const SizedBox(height: 20),
-
-                      // 2. Asupan Nutrisi Harian (Circular Indicators)
-                      _buildSectionHeader(
-                        Icons.pie_chart_rounded,
-                        'Asupan Nutrisi Harian',
-                      ),
-                      _buildAsupanGiziCard(calc),
-                      const SizedBox(height: 20),
-
-                      // 3. Komposisi & Sumber Pangan (Integrated Card)
-                      _buildSectionHeader(
-                        Icons.restaurant_menu_rounded,
-                        'Komposisi & Sumber Pangan',
-                      ),
-                      _buildKomposisiPanganCard(calc),
-                      const SizedBox(height: 20),
-
-                      // 4. Kebiasaan Minum & Pola Rasa (Integrated Card)
-                      _buildSectionHeader(
-                        Icons.local_cafe_rounded,
-                        'Kebiasaan Minum & Pola Rasa',
-                      ),
-                      _buildKebiasaanRasaCard(calc),
-                      const SizedBox(height: 20),
-
-                      // 5. Beban Harian & Gaya Hidup (Side-by-side Tiles)
-                      _buildSectionHeader(
-                        Icons.self_improvement_rounded,
-                        'Beban Harian & Gaya Hidup',
-                      ),
-                      _buildBebanHarian(calc),
-                      const SizedBox(height: 28),
-
-                      // Tombol Aksi: Prediksi Sekarang & Konsul Dokter
-                      SizedBox(
-                        width: double.infinity,
-                        height: 52,
-                        child: OutlinedButton(
-                          onPressed: () {
-                            Navigator.pushNamed(
-                                context, AppRoutes.diseasePrediction);
-                          },
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xFF1C4E68),
-                            side: const BorderSide(
-                                color: Color(0xFF1C4E68), width: 1.8),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            backgroundColor: Colors.white,
-                          ),
-                          child: Text(
-                            'Prediksi Sekarang',
-                            style: GoogleFonts.poppins(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                              color: const Color(0xFF1C4E68),
-                            ),
+                    ),
+                    InkWell(
+                      onTap: _exitPreviewMode,
+                      borderRadius: BorderRadius.circular(12),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 4),
+                        child: Text(
+                          'Tutup',
+                          style: GoogleFonts.poppins(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFF1C4E68),
                           ),
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      PrimaryButton(
-                        text: 'Konsul Dokter',
-                        onPressed: () {
-                          Navigator.pushNamed(context, AppRoutes.konsultasi);
-                        },
-                      ),
-                      const SizedBox(height: 20),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),
           ],
+
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 250),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (Widget child, Animation<double> animation) {
+                return FadeTransition(
+                  opacity: animation,
+                  child: child,
+                );
+              },
+              child: KeyedSubtree(
+                key: ValueKey<String>(
+                    selectedDate ?? 'report_${summary.totalEntries}'),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(height: 8),
+
+                    // 1. Status Kesehatan Lambung (Hero Health Card)
+                    _buildSectionHeader(
+                      Icons.health_and_safety_rounded,
+                      'Status Kesehatan Lambung',
+                    ),
+                    _buildStatusLambungCard(summary),
+                    const SizedBox(height: 20),
+
+                    // 2. Asupan Nutrisi Harian (Circular Indicators)
+                    _buildSectionHeader(
+                      Icons.pie_chart_rounded,
+                      'Asupan Nutrisi Harian',
+                    ),
+                    _buildAsupanGiziCard(summary),
+                    const SizedBox(height: 20),
+
+                    // 3. Komposisi & Sumber Pangan (Integrated Card)
+                    _buildSectionHeader(
+                      Icons.restaurant_menu_rounded,
+                      'Komposisi & Sumber Pangan',
+                    ),
+                    _buildKomposisiPanganCard(summary),
+                    const SizedBox(height: 20),
+
+                    // 4. Kebiasaan Minum & Pola Rasa (Integrated Card)
+                    _buildSectionHeader(
+                      Icons.local_cafe_rounded,
+                      'Kebiasaan Minum & Pola Rasa',
+                    ),
+                    _buildKebiasaanRasaCard(summary),
+                    const SizedBox(height: 20),
+
+                    // 5. Beban Harian & Gaya Hidup (Side-by-side Tiles)
+                    _buildSectionHeader(
+                      Icons.self_improvement_rounded,
+                      'Beban Harian & Gaya Hidup',
+                    ),
+                    _buildBebanHarian(summary),
+                    const SizedBox(height: 28),
+
+                    // Tombol Aksi: Prediksi Sekarang & Konsul Dokter
+                    SizedBox(
+                      width: double.infinity,
+                      height: 52,
+                      child: OutlinedButton(
+                        onPressed: () {
+                          Navigator.pushNamed(
+                              context, AppRoutes.diseasePrediction);
+                        },
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFF1C4E68),
+                          side: const BorderSide(
+                              color: Color(0xFF1C4E68), width: 1.8),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          backgroundColor: Colors.white,
+                        ),
+                        child: Text(
+                          'Prediksi Sekarang',
+                          style: GoogleFonts.poppins(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFF1C4E68),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    PrimaryButton(
+                      text: 'Konsul Dokter',
+                      onPressed: () {
+                        Navigator.pushNamed(context, AppRoutes.konsultasi);
+                      },
+                    ),
+                    const SizedBox(height: 20),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    return SafeArea(
+      child: isPreview
+          ? scrollContent
+          : RefreshIndicator(
+              color: const Color(0xFF276F8F),
+              onRefresh: _loadData,
+              child: scrollContent,
+            ),
+    );
+  }
+
+  /// Indikator status sinkronisasi Ringkasan Nutrisi Harian ke Firebase Firestore.
+  Widget _buildFirebaseSyncBadge() {
+    final Color bgColor;
+    final Color borderColor;
+    final Color textColor;
+    final IconData icon;
+    final String label;
+    final VoidCallback? onTap;
+
+    switch (_syncState) {
+      case _FirebaseSyncState.syncing:
+        bgColor = const Color(0xFFF0F7FA);
+        borderColor = const Color(0xFFC8E1EC);
+        textColor = const Color(0xFF276F8F);
+        icon = Icons.cloud_sync_rounded;
+        label = 'Menyimpan ringkasan ke Firebase...';
+        onTap = null;
+        break;
+      case _FirebaseSyncState.synced:
+        bgColor = const Color(0xFFF1F8F3);
+        borderColor = const Color(0xFFC8E6C9);
+        textColor = const Color(0xFF3D8B55);
+        icon = Icons.cloud_done_rounded;
+        label = 'Tersinkron ke Firebase';
+        onTap = null;
+        break;
+      case _FirebaseSyncState.failed:
+        bgColor = const Color(0xFFFFF4EE);
+        borderColor = const Color(0xFFFFD2B8);
+        textColor = const Color(0xFFC95A2B);
+        icon = Icons.cloud_off_rounded;
+        label = kDebugMode && _syncErrorMessage != null
+            ? 'Gagal sinkron Firebase · Ketuk coba lagi'
+            : 'Sinkronisasi Firebase tertunda · Ketuk coba lagi';
+        onTap = _allEntries.isNotEmpty
+            ? () => _syncSummariesToFirebase(entries: _allEntries)
+            : _loadData;
+        break;
+      case _FirebaseSyncState.idle:
+        return const SizedBox.shrink();
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 0, 18, 8),
+      child: Align(
+        alignment: Alignment.center,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(14),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+            decoration: BoxDecoration(
+              color: bgColor,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: borderColor, width: 1.0),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (_syncState == _FirebaseSyncState.syncing)
+                  SizedBox(
+                    width: 12,
+                    height: 12,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 1.8,
+                      color: textColor,
+                    ),
+                  )
+                else
+                  Icon(icon, size: 14, color: textColor),
+                const SizedBox(width: 6),
+                Text(
+                  label,
+                  style: GoogleFonts.poppins(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: textColor,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -1266,9 +1498,9 @@ class _RingkasanMakananScreenState extends State<RingkasanMakananScreen> {
   }
 
   // ─── 1. Status Kesehatan Lambung (Hero Health Card) ───────────────────────
-  Widget _buildStatusLambungCard(FoodSummaryCalculator calc) {
-    final risk = calc.calculateLambungRiskScore();
-    final entryCount = calc.totalEntries;
+  Widget _buildStatusLambungCard(NutritionSummaryRecord summary) {
+    final risk = summary.lambungRisk;
+    final entryCount = summary.totalEntries;
 
     final Color primaryTone;
     final Color bgTone;
@@ -1443,8 +1675,8 @@ class _RingkasanMakananScreenState extends State<RingkasanMakananScreen> {
   }
 
   // ─── 2. Asupan Nutrisi Harian (Circular Indicators Seperti Sebelumnya) ──────
-  Widget _buildAsupanGiziCard(FoodSummaryCalculator calc) {
-    final nut = calc.calculateDailyNutrition();
+  Widget _buildAsupanGiziCard(NutritionSummaryRecord summary) {
+    final nut = summary.dailyNutrition;
 
     Widget buildCircle({
       required String label,
@@ -1588,11 +1820,11 @@ class _RingkasanMakananScreenState extends State<RingkasanMakananScreen> {
   }
 
   // ─── 3. Komposisi & Sumber Pangan (Integrated Card) ───────────────────────
-  Widget _buildKomposisiPanganCard(FoodSummaryCalculator calc) {
-    final jenisStats = calc.jenisMakananStats;
+  Widget _buildKomposisiPanganCard(NutritionSummaryRecord summary) {
+    final jenisStats = summary.jenisMakananStats;
     final junkFood = jenisStats['Junk Food'] ?? 0;
     final homemade = jenisStats['Homemade'] ?? 0;
-    final proteinStats = calc.proteinStats;
+    final proteinStats = summary.proteinStats;
 
     Color getSumberColor(String name) {
       final n = name.toLowerCase();
@@ -1812,9 +2044,9 @@ class _RingkasanMakananScreenState extends State<RingkasanMakananScreen> {
   }
 
   // ─── 4. Kebiasaan Minum & Pola Rasa (Integrated Card) ──────────────────────
-  Widget _buildKebiasaanRasaCard(FoodSummaryCalculator calc) {
-    final statsMinuman = calc.minumanStats;
-    final statsRasa = calc.rasaDominanStats;
+  Widget _buildKebiasaanRasaCard(NutritionSummaryRecord summary) {
+    final statsMinuman = summary.minumanStats;
+    final statsRasa = summary.rasaDominanStats;
 
     Widget buildDrinkBar(String emoji, String title, int percentage, Color color,
         {bool isLast = false}) {
@@ -2004,19 +2236,18 @@ class _RingkasanMakananScreenState extends State<RingkasanMakananScreen> {
   }
 
   // ─── 5. Beban Harian (Gaya Hidup & Stres) ──────────────────────────────────
-  Widget _buildBebanHarian(FoodSummaryCalculator calc) {
-    final stats = calc.bebanHarianStats;
-    final pikiran = stats['Beban Pikiran']!;
-    final aktivitas = stats['Beban Aktivitas']!;
+  Widget _buildBebanHarian(NutritionSummaryRecord summary) {
+    final pikiran = summary.bebanPikiran;
+    final aktivitas = summary.bebanAktivitas;
 
     Widget buildGauge({
       required String emoji,
       required String title,
-      required Map<String, dynamic> data,
+      required DailyLoadMetric data,
       required Color progressColor,
     }) {
-      final hasData = data['hasData'] as bool;
-      final percentage = hasData ? (data['percentage'] as int) : 0;
+      final hasData = data.hasData;
+      final percentage = hasData ? data.percentage : 0;
       final pct = (percentage / 100).clamp(0.0, 1.0);
 
       return Expanded(
@@ -2080,7 +2311,7 @@ class _RingkasanMakananScreenState extends State<RingkasanMakananScreen> {
               const SizedBox(height: 2),
               Text(
                 hasData
-                    ? 'Rata-rata ${data['average']}/5'
+                    ? 'Rata-rata ${data.average}/5'
                     : 'Belum ada data',
                 textAlign: TextAlign.center,
                 style: GoogleFonts.poppins(

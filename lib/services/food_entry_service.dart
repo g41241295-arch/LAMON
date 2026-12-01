@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import '../models/food_entry_model.dart';
+import 'nutrition_summary_repository.dart';
 
 // ─── Query Result Type untuk Ringkasan Makanan ──────────────────────────────
 sealed class FoodSummaryQueryResult {
@@ -33,6 +34,7 @@ class FoodSummaryFailure extends FoodSummaryQueryResult {
 class FoodEntryService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
   final FirebaseAuth _auth = FirebaseAuth.instance;
+  final NutritionSummaryRepository _summaryRepo = NutritionSummaryRepository();
 
   /// Referensi ke sub-koleksi food_entries milik user saat ini.
   CollectionReference<Map<String, dynamic>>? get _entriesRef {
@@ -41,9 +43,10 @@ class FoodEntryService {
     return _db.collection('users').doc(uid).collection('food_entries');
   }
 
-  /// Menyimpan satu entri makanan ke Firestore.
+  /// Menyimpan satu entri makanan ke Firestore, lalu otomatis menghitung dan
+  /// menyinkronkan dokumen Ringkasan Nutrisi Harian untuk tanggal tersebut.
   ///
-  /// Akan melempar Exception jika gagal.
+  /// Akan melempar Exception jika penyimpanan entri makanan gagal.
   Future<void> saveEntry(FoodEntry entry) async {
     try {
       final ref = _entriesRef;
@@ -53,12 +56,81 @@ class FoodEntryService {
 
       final docRef = ref.doc(entry.id.isNotEmpty ? entry.id : null);
       await docRef.set(entry.toJson());
+
+      // Hitung ulang & simpan hasil persentase Ringkasan Nutrisi Harian
+      // ke Firestore agar langsung tersedia tanpa perlu membuka halaman ringkasan.
+      await _syncDailySummaryForDate(entry.tanggal, justSaved: entry);
     } catch (e) {
       if (e is FirebaseException) {
         throw Exception('Error Database (${e.code}): ${e.message}');
       } else {
         throw Exception('Terjadi kesalahan: $e');
       }
+    }
+  }
+
+  /// Mengambil semua entri makanan milik user pada satu tanggal ("yyyy-MM-dd").
+  Future<List<FoodEntry>> getEntriesByDate(String tanggal) async {
+    try {
+      final ref = _entriesRef;
+      if (ref == null || !isValidDateString(tanggal)) return [];
+
+      final snapshot = await ref.where('tanggal', isEqualTo: tanggal).get();
+      final list = <FoodEntry>[];
+      for (final doc in snapshot.docs) {
+        try {
+          final data = doc.data();
+          data['id'] = doc.id;
+          list.add(FoodEntry.fromJson(data));
+        } catch (e) {
+          debugPrint('[FoodEntryService] Error parsing entry ${doc.id}: $e');
+        }
+      }
+
+      list.sort((a, b) => b.waktuPengisian.compareTo(a.waktuPengisian));
+      return list;
+    } catch (e) {
+      debugPrint('[FoodEntryService] GAGAL mengambil entri tanggal $tanggal: $e');
+      return [];
+    }
+  }
+
+  /// Menghitung ulang dan menyinkronkan ringkasan nutrisi harian untuk satu
+  /// tanggal ke Firestore. Kegagalan sinkronisasi dicatat di debugPrint dan
+  /// tidak membatalkan penyimpanan `food_entries`.
+  Future<void> _syncDailySummaryForDate(
+    String tanggal, {
+    FoodEntry? justSaved,
+  }) async {
+    if (!isValidDateString(tanggal)) return;
+    try {
+      final dayEntries = await getEntriesByDate(tanggal);
+
+      // Pastikan entri yang baru saja disimpan selalu masuk dalam kalkulasi
+      if (justSaved != null) {
+        final existingIdx = dayEntries.indexWhere(
+          (e) => e.id == justSaved.id || e.sesi == justSaved.sesi,
+        );
+        if (existingIdx >= 0) {
+          dayEntries[existingIdx] = justSaved;
+        } else {
+          dayEntries.add(justSaved);
+        }
+      }
+
+      if (dayEntries.isEmpty) {
+        await _summaryRepo.deleteByDates([tanggal]);
+        return;
+      }
+
+      await _summaryRepo.syncDateFromEntries(
+        tanggal: tanggal,
+        dayEntries: dayEntries,
+      );
+    } catch (e) {
+      debugPrint(
+        '[FoodEntryService] Sinkronisasi ringkasan harian $tanggal dilewati: $e',
+      );
     }
   }
 
@@ -333,9 +405,12 @@ class FoodEntryService {
     final List<String> proteins = ['Daging Ayam', 'Daging Sapi', 'Ikan', 'Telur', 'Tahu/Tempe'];
     final List<String> sayurans = ['Bayam', 'Kangkung', 'Wortel', 'Brokoli', 'Sawi'];
 
+    final createdDates = <String>{};
+
     for (int i = 0; i < 7; i++) {
       final date = now.subtract(Duration(days: i));
       final dateString = _formatDate(date);
+      createdDates.add(dateString);
 
       for (final sesi in MealSession.values) {
         final isJunk = ((i + sesi.index) % 2 == 0);
@@ -375,6 +450,10 @@ class FoodEntryService {
         });
       }
     }
+
+    for (final dateString in createdDates) {
+      await _syncDailySummaryForDate(dateString);
+    }
   }
 
   /// Menghapus semua data dummy yang dibuat oleh fungsi [generateDummyData].
@@ -383,11 +462,20 @@ class FoodEntryService {
     if (ref == null) return;
 
     final snapshot = await ref.where('is_dummy', isEqualTo: true).get();
-    
+    final affectedDates = <String>{};
+
     final batch = _db.batch();
     for (final doc in snapshot.docs) {
+      final tanggal = doc.data()['tanggal'] as String?;
+      if (tanggal != null && tanggal.isNotEmpty) {
+        affectedDates.add(tanggal);
+      }
       batch.delete(doc.reference);
     }
     await batch.commit();
+
+    for (final dateString in affectedDates) {
+      await _syncDailySummaryForDate(dateString);
+    }
   }
 }
