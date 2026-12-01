@@ -145,6 +145,19 @@ class _CatatMakananScreenState extends State<CatatMakananScreen> {
   bool get _isCurrentSessionDone =>
       _submittedMap[_activeSession] == true;
 
+  bool get _isCurrentSessionExpired =>
+      !_isCurrentSessionDone &&
+      MealSessionTab.isSessionExpired(_activeSession);
+
+  bool get _isCurrentSessionUpcoming =>
+      !_isCurrentSessionDone &&
+      MealSessionTab.isSessionUpcoming(_activeSession);
+
+  bool get _isCurrentSessionLocked =>
+      _isCurrentSessionDone ||
+      _isCurrentSessionExpired ||
+      _isCurrentSessionUpcoming;
+
   _SessionState get _current =>
       _states[_activeSession.index];
 
@@ -178,6 +191,24 @@ class _CatatMakananScreenState extends State<CatatMakananScreen> {
 
   // ── Simpan ─────────────────────────────────────────────────────────────────
   Future<void> _save() async {
+    if (_isCurrentSessionDone) return;
+    if (MealSessionTab.isSessionExpired(_activeSession)) {
+      setState(() {});
+      TopNotification.showError(
+        context,
+        'Waktu pengisian ${_activeSession.label} sudah berakhir karena sudah memasuki waktu ${MealSessionTab.detectCurrentSession().label}.',
+      );
+      return;
+    }
+    if (MealSessionTab.isSessionUpcoming(_activeSession)) {
+      setState(() {});
+      TopNotification.showError(
+        context,
+        'Belum waktunya mengisi ${_activeSession.label}. Sesi ini dapat diisi pada pukul ${MealSessionTab.getTimeRange(_activeSession)} WIB.',
+      );
+      return;
+    }
+
     if (!_validate()) {
       _scrollController.animateTo(
         0,
@@ -569,9 +600,7 @@ class _CatatMakananScreenState extends State<CatatMakananScreen> {
             onSessionChanged: (session) {
               setState(() {
                 _activeSession = session;
-                if (session == MealSession.makanMalam) {
-                  _openedAt = DateTime.now();
-                }
+                _openedAt = DateTime.now();
               });
             },
           ),
@@ -586,7 +615,10 @@ class _CatatMakananScreenState extends State<CatatMakananScreen> {
   Widget _buildForm() {
     final s = _current;
     final isMalam = _activeSession == MealSession.makanMalam;
-    final isReadOnly = _isCurrentSessionDone;
+    final isDone = _isCurrentSessionDone;
+    final isExpired = _isCurrentSessionExpired;
+    final isUpcoming = _isCurrentSessionUpcoming;
+    final isReadOnly = _isCurrentSessionLocked;
 
     return SingleChildScrollView(
       controller: _scrollController,
@@ -595,7 +627,7 @@ class _CatatMakananScreenState extends State<CatatMakananScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // ── Banner: Sesi Sudah Diisi ─────────────────────────────────────
-          if (isReadOnly) ...[
+          if (isDone) ...[
             Container(
               width: double.infinity,
               margin: const EdgeInsets.only(bottom: 14),
@@ -640,6 +672,106 @@ class _CatatMakananScreenState extends State<CatatMakananScreen> {
                             fontSize: 12,
                             fontWeight: FontWeight.w500,
                             color: const Color(0xFF7C8E97),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ] else if (isExpired) ...[
+            // ── Banner: Waktu Pengisian Sesi Sudah Berakhir ─────────────────
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 14),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: const Color(0xFFD32F2F).withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: const Color(0xFFD32F2F).withValues(alpha: 0.30),
+                  width: 1.2,
+                ),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.lock_clock_rounded,
+                    color: Color(0xFFD32F2F),
+                    size: 26,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Waktu Pengisian ${_activeSession.label} Telah Berakhir',
+                          style: GoogleFonts.poppins(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFF991B1B),
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Saat ini sudah memasuki waktu ${MealSessionTab.detectCurrentSession().label}, sehingga sesi ${_activeSession.label} tidak dapat diisi lagi.',
+                          style: GoogleFonts.poppins(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: const Color(0xFF7C8E97),
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ] else if (isUpcoming) ...[
+            // ── Banner: Belum Waktunya Mengisi Sesi ─────────────────────────
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 14),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: const Color(0xFF276F8F).withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: const Color(0xFF276F8F).withValues(alpha: 0.28),
+                  width: 1.2,
+                ),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.schedule_rounded,
+                    color: Color(0xFF276F8F),
+                    size: 26,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Belum Waktunya Pengisian ${_activeSession.label}',
+                          style: GoogleFonts.poppins(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFF1C4E68),
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Saat ini masih waktu ${MealSessionTab.detectCurrentSession().label}. Sesi ${_activeSession.label} dapat diisi pada pukul ${MealSessionTab.getTimeRange(_activeSession)} WIB.',
+                          style: GoogleFonts.poppins(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: const Color(0xFF7C8E97),
+                            height: 1.4,
                           ),
                         ),
                       ],
@@ -1125,17 +1257,25 @@ class _CatatMakananScreenState extends State<CatatMakananScreen> {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Icon(
-                            isReadOnly
+                            isDone
                                 ? Icons.check_circle_rounded
-                                : Icons.save_rounded,
+                                : (isExpired
+                                    ? Icons.lock_outline_rounded
+                                    : (isUpcoming
+                                        ? Icons.schedule_rounded
+                                        : Icons.save_rounded)),
                             color: Colors.white,
                             size: 20,
                           ),
                           const SizedBox(width: 8),
                           Text(
-                            isReadOnly
+                            isDone
                                 ? 'Data Sudah Tersimpan'
-                                : 'Simpan Data ${_activeSession.label}',
+                                : (isExpired
+                                    ? 'Waktu Pengisian Berakhir'
+                                    : (isUpcoming
+                                        ? 'Belum Waktunya'
+                                        : 'Simpan Data ${_activeSession.label}')),
                             style: GoogleFonts.poppins(
                               fontSize: 15.5,
                               fontWeight: FontWeight.w700,

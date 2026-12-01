@@ -40,6 +40,7 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
   // Guard: uid dokter yang sedang dimuat.
   // Dipakai untuk mendeteksi pergantian akun tanpa restart app.
   String? _currentUid;
+  bool _isRedirectingToLogin = false;
 
   @override
   void initState() {
@@ -54,9 +55,12 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
     if (!mounted) return;
 
     if (user == null) {
+      if (_isRedirectingToLogin) return;
+      _isRedirectingToLogin = true;
       // User logout → bersihkan state lama lalu arahkan ke /login
       _resetAllState();
-      Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
+      Navigator.of(context, rootNavigator: true)
+          .pushNamedAndRemoveUntil('/login', (route) => false);
       return;
     }
 
@@ -442,13 +446,29 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
                     ),
                     const SizedBox(height: 28),
                     ElevatedButton.icon(
-                      onPressed: () async {
-                        final uid = FirebaseAuth.instance.currentUser?.uid;
-                        if (uid != null) {
-                          await FcmService.instance.cleanUpBeforeLogout(uid);
-                        }
-                        await FirebaseAuth.instance.signOut();
-                      },
+                      onPressed: _isRedirectingToLogin
+                          ? null
+                          : () async {
+                              if (_isRedirectingToLogin) return;
+                              final navigator = Navigator.of(context, rootNavigator: true);
+                              setState(() => _isRedirectingToLogin = true);
+                              final uid = FirebaseAuth.instance.currentUser?.uid;
+                              if (uid != null) {
+                                try {
+                                  await FcmService.instance
+                                      .cleanUpBeforeLogout(uid)
+                                      .timeout(const Duration(seconds: 2));
+                                } catch (_) {}
+                              }
+                              try {
+                                await FirebaseAuth.instance
+                                    .signOut()
+                                    .timeout(const Duration(seconds: 2));
+                              } catch (_) {}
+                              if (mounted) {
+                                navigator.pushNamedAndRemoveUntil('/login', (route) => false);
+                              }
+                            },
                       icon: const Icon(Icons.logout_rounded),
                       label: const Text('Keluar'),
                       style: ElevatedButton.styleFrom(

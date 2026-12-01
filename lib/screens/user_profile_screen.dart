@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -6,6 +7,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:image_picker/image_picker.dart';
 import '../constants/app_colors.dart';
+import '../providers/app_state.dart';
 import '../services/profile_photo_service.dart';
 import '../services/satusehat_service.dart';
 import '../widgets/app_scaffold.dart';
@@ -25,6 +27,7 @@ class UserProfileScreen extends StatefulWidget {
 class _UserProfileScreenState extends State<UserProfileScreen> {
   bool _isLoading = true;
   bool _isUploadingPhoto = false;
+  bool _isLoggingOut = false;
   String _userName = '';
   String _userEmail = '';
   String? _uploadedPhotoUrl;
@@ -1455,6 +1458,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   }
 
   Future<void> _confirmLogout() async {
+    if (_isLoggingOut) return;
+    FocusScope.of(context).unfocus();
+
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -1486,20 +1492,44 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       ),
     );
 
-    if (confirmed == true && mounted) {
-      final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (confirmed != true || !mounted || _isLoggingOut) return;
+
+    setState(() => _isLoggingOut = true);
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+
+    if (uid != null) {
       try {
-        if (uid != null) {
-          await FcmService.instance.cleanUpBeforeLogout(uid);
-          await BiometricService.instance.clearBiometricForUser(uid);
-        }
-        await MealReminderService.instance.cancelAlarmsForLogout();
-        await FirebaseAuth.instance.signOut();
-        await GoogleSignIn.instance.signOut();
+        await FcmService.instance
+            .cleanUpBeforeLogout(uid)
+            .timeout(const Duration(seconds: 2));
       } catch (_) {}
-      if (mounted) {
-        Navigator.pushNamedAndRemoveUntil(context, AppRoutes.login, (r) => false);
-      }
+      try {
+        await BiometricService.instance.clearBiometricForUser(uid);
+      } catch (_) {}
+    }
+
+    try {
+      await MealReminderService.instance
+          .cancelAlarmsForLogout()
+          .timeout(const Duration(seconds: 2));
+    } catch (_) {}
+
+    try {
+      await FirebaseAuth.instance
+          .signOut()
+          .timeout(const Duration(seconds: 2));
+    } catch (_) {}
+
+    try {
+      unawaited(GoogleSignIn.instance.signOut().catchError((_) {}));
+    } catch (_) {}
+
+    if (mounted) {
+      try {
+        AppState.of(context).logout();
+      } catch (_) {}
+      Navigator.of(context, rootNavigator: true)
+          .pushNamedAndRemoveUntil(AppRoutes.login, (r) => false);
     }
   }
 
@@ -2004,14 +2034,23 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                     width: double.infinity,
                     height: 50,
                     child: OutlinedButton.icon(
-                      onPressed: _confirmLogout,
-                      icon: const Icon(
-                        Icons.logout_rounded,
-                        color: Color(0xFFD32F2F),
-                        size: 18,
-                      ),
+                      onPressed: _isLoggingOut ? null : _confirmLogout,
+                      icon: _isLoggingOut
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Color(0xFFD32F2F),
+                              ),
+                            )
+                          : const Icon(
+                              Icons.logout_rounded,
+                              color: Color(0xFFD32F2F),
+                              size: 18,
+                            ),
                       label: Text(
-                        'Keluar dari Akun',
+                        _isLoggingOut ? 'Keluar...' : 'Keluar dari Akun',
                         style: GoogleFonts.poppins(
                           color: const Color(0xFFD32F2F),
                           fontSize: 14,
