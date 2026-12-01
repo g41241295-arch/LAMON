@@ -19,6 +19,7 @@ class BeritaDetailScreen extends StatefulWidget {
 
 class _BeritaDetailScreenState extends State<BeritaDetailScreen> {
   BeritaArticle? _article;
+  List<BeritaArticle> _relatedArticles = [];
   bool _loading = true;
   bool _notFound = false;
 
@@ -30,9 +31,21 @@ class _BeritaDetailScreenState extends State<BeritaDetailScreen> {
 
   Future<void> _loadArticle() async {
     final article = await BeritaRepository.getById(widget.articleId);
+    final List<BeritaArticle> related = [];
+    if (article != null && article.bacaJuga.isNotEmpty) {
+      final fetched = await Future.wait(
+        article.bacaJuga.map((id) => BeritaRepository.getById(id)),
+      );
+      for (final item in fetched) {
+        if (item != null && item.status == 'terbit') {
+          related.add(item);
+        }
+      }
+    }
     if (mounted) {
       setState(() {
         _article = article;
+        _relatedArticles = related;
         _notFound = article == null;
         _loading = false;
       });
@@ -393,13 +406,17 @@ class _BeritaDetailScreenState extends State<BeritaDetailScreen> {
             const SizedBox(height: 24),
 
             // ─── 5. Tombol Tautan Sumber Resmi ───
-            if (article.sumberUrl.isNotEmpty)
+            if (article.sumberUrl.trim().isNotEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: InkWell(
                   onTap: () async {
-                    final Uri url = Uri.parse(article.sumberUrl);
-                    if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
+                    final rawUrl = article.sumberUrl.trim();
+                    final normalized = rawUrl.startsWith('http://') || rawUrl.startsWith('https://')
+                        ? rawUrl
+                        : 'https://$rawUrl';
+                    final Uri? url = Uri.tryParse(normalized);
+                    if (url == null || !await launchUrl(url, mode: LaunchMode.externalApplication)) {
                       if (context.mounted) {
                         TopNotification.showError(
                           context,
@@ -448,7 +465,7 @@ class _BeritaDetailScreenState extends State<BeritaDetailScreen> {
             const SizedBox(height: 32),
 
             // ─── 6. Artikel Terkait (Baca Juga) ───
-            if (article.bacaJuga.isNotEmpty) ...[
+            if (_relatedArticles.isNotEmpty) ...[
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 20),
                 child: Text(
@@ -464,35 +481,27 @@ class _BeritaDetailScreenState extends State<BeritaDetailScreen> {
               const SizedBox(height: 12),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Builder(
-                  builder: (context) {
-                    final validArticles = article.bacaJuga
-                        .map((id) => BeritaRepository.getStaticById(id))
-                        .whereType<BeritaArticle>()
-                        .toList();
-                    return Column(
-                      children: [
-                        for (int i = 0; i < validArticles.length; i++) ...[
-                          if (i > 0)
-                            const Divider(
-                              height: 1,
-                              thickness: 0.5,
-                              color: Color(0xFFE0D8C3),
-                            ),
-                          BeritaCardSmall(
-                            article: validArticles[i],
-                            onTap: () {
-                              Navigator.pushReplacementNamed(
-                                context,
-                                '/berita/detail',
-                                arguments: validArticles[i].id,
-                              );
-                            },
-                          ),
-                        ],
-                      ],
-                    );
-                  },
+                child: Column(
+                  children: [
+                    for (int i = 0; i < _relatedArticles.length; i++) ...[
+                      if (i > 0)
+                        const Divider(
+                          height: 1,
+                          thickness: 0.5,
+                          color: Color(0xFFE0D8C3),
+                        ),
+                      BeritaCardSmall(
+                        article: _relatedArticles[i],
+                        onTap: () {
+                          Navigator.pushReplacementNamed(
+                            context,
+                            '/berita/detail',
+                            arguments: _relatedArticles[i].id,
+                          );
+                        },
+                      ),
+                    ],
+                  ],
                 ),
               ),
             ],

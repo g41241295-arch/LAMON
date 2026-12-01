@@ -18,6 +18,7 @@ class BeritaService {
   static const String _collection = 'berita_articles';
   static const String _metaCollection = 'meta';
   static const String _seedDoc = 'berita_seed';
+  static const int _seedVersion = 2;
 
   // ── Penanda Seeding ────────────────────────────────────────────────────────
 
@@ -37,10 +38,10 @@ class BeritaService {
     try {
       await _firestore.collection(_metaCollection).doc(_seedDoc).set({
         'seededAt': FieldValue.serverTimestamp(),
-        'version': 1,
+        'version': _seedVersion,
         'itemCount': 9,
       }, SetOptions(merge: true));
-      debugPrint('[BeritaService] Penanda meta/berita_seed berhasil disimpan.');
+      debugPrint('[BeritaService] Penanda meta/berita_seed (v$_seedVersion) berhasil disimpan.');
     } catch (e) {
       debugPrint('[BeritaService] Gagal menulis penanda seeding: $e');
     }
@@ -48,20 +49,62 @@ class BeritaService {
 
   // ── Seeding Otomatis & Pemulihan Berita Bawaan ──────────────────────────────
 
-  /// Jalankan seeding otomatis hanya jika penanda meta/berita_seed belum ada.
-  /// Hanya menambahkan dokumen yang belum ada (tidak menimpa artikel yang sudah ada).
+  /// Jalankan seeding otomatis jika penanda meta/berita_seed belum ada,
+  /// atau sinkronkan artikel bawaan yang belum pernah diedit admin saat versi seed naik.
   Future<void> ensureAutoSeeded() async {
     try {
-      final alreadySeeded = await hasSeeded();
-      if (alreadySeeded) {
-        debugPrint('[BeritaService] Seeding dilewati: meta/berita_seed sudah ada.');
+      final metaDoc = await _firestore.collection(_metaCollection).doc(_seedDoc).get();
+      if (!metaDoc.exists) {
+        debugPrint('[BeritaService] Menjalankan seeding awal 9 berita bawaan...');
+        await _seedArticlesInternal(isRestore: false);
+        await markSeeded();
         return;
       }
-      debugPrint('[BeritaService] Menjalankan seeding awal 9 berita bawaan...');
-      await _seedArticlesInternal(isRestore: false);
-      await markSeeded();
+
+      final currentVersion = (metaDoc.data()?['version'] as num?)?.toInt() ?? 1;
+      if (currentVersion < _seedVersion) {
+        debugPrint('[BeritaService] Menyinkronkan berita bawaan dari v$currentVersion ke v$_seedVersion...');
+        await _syncUnmodifiedSeedArticles();
+        await markSeeded();
+        return;
+      }
+
+      debugPrint('[BeritaService] Seeding dilewati: meta/berita_seed sudah v$currentVersion.');
     } catch (e) {
       debugPrint('[BeritaService] ensureAutoSeeded gagal: $e');
+    }
+  }
+
+  /// Perbarui hanya artikel bawaan yang belum pernah diedit admin (tanpa updatedBy & tanpa gambarUrl kustom)
+  /// agar konten, tanggal, gambar bawaan, dan tautan berita selalu sinkron dengan sumber aslinya.
+  Future<void> _syncUnmodifiedSeedArticles() async {
+    final seedItems = _buildSeedData();
+    for (final item in seedItems) {
+      final docId = item['id'] as String;
+      final ref = _firestore.collection(_collection).doc(docId);
+      try {
+        final snap = await ref.get();
+        if (!snap.exists) continue;
+        final existing = snap.data() ?? {};
+        final hasAdminEdit = existing['updatedBy'] != null &&
+            existing['updatedBy'].toString().trim().isNotEmpty;
+        final hasCustomImageUrl = existing['gambarUrl'] != null &&
+            existing['gambarUrl'].toString().trim().isNotEmpty;
+        if (hasAdminEdit || hasCustomImageUrl) {
+          continue;
+        }
+        await ref.set({
+          'gambarAsset': item['gambarAsset'],
+          'sumberNama': item['sumberNama'],
+          'sumberUrl': item['sumberUrl'],
+          'tanggal': item['tanggal'],
+          'ringkasanSingkat': item['ringkasanSingkat'],
+          'kontenMarkdown': item['kontenMarkdown'],
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      } catch (e) {
+        debugPrint('[BeritaService] Sinkronisasi seed doc $docId dilewati: $e');
+      }
     }
   }
 
@@ -531,7 +574,7 @@ class BeritaService {
         'ringkasanSingkat': 'GERD dapat sembuh apabila faktor risikonya dikurangi dan pengobatan dijalankan sampai tuntas, menurut Guru Besar FK UI RSCM Prof. Dr. dr. Ari Fahrial Syam.',
         'status': 'terbit',
         'bacaJuga': ['beda-jantung-dan-asam-lambung'],
-        'kontenMarkdown': 'Guru Besar Ilmu Penyakit Dalam konsultan gastroenterologi-hepatologi FK UI RSCM, Prof. Dr. dr. Ari Fahrial Syam, SpPD-KGEH, menyatakan bahwa GERD dapat sembuh apabila faktor risikonya dikurangi dan pengobatan dijalankan sampai tuntas.\n\nPerbaiki Gaya Hidup:\n- Menghindari makanan berlemak, asam, dan pedas\n- Tidak langsung berbaring setelah makan, beri jeda minimal 2 jam\n- Menghindari stres berlebih\n- Menghentikan kebiasaan merokok dan konsumsi alkohol\n- Menurunkan berat badan jika berlebih\n\nPengobatan Medis yang Tuntas:\nPengobatan GERD umumnya membutuhkan terapi penekan asam lambung (seperti PPI) selama 4-8 minggu secara teratur sesuai anjuran dokter, bukan dihentikan sendiri saat gejala membaik.',
+        'kontenMarkdown': 'Guru Besar Ilmu Penyakit Dalam konsultan gastroenterologi-hepatologi FK UI RSCM, Prof. Dr. dr. Ari Fahrial Syam, SpPD-KGEH, menyatakan bahwa GERD dapat sembuh apabila faktor risikonya dikurangi dan pengobatan dijalankan sampai tuntas.\n\nPerbaiki Gaya Hidup:\n- Berhenti merokok dan tidak mengonsumsi alkohol\n- Turunkan berat badan jika berlebih\n- Terapkan pola makan rendah lemak\n- Olahraga teratur, tidur cukup, dan kelola stres\n\nSiapa yang Rentan dan Pengobatan Tuntas:\nBerdasarkan penelitiannya, penderita GERD umumnya laki-laki, merokok, obesitas, dan berusia di atas 40 tahun, meski kini banyak anak juga mengalaminya. Dokter dapat melakukan endoskopi untuk memeriksa luka serta memberikan obat penekan asam lambung yang harus diminum sampai tuntas.',
       },
       {
         'id': 'begadang-asam-lambung',
@@ -546,7 +589,7 @@ class BeritaService {
         'ringkasanSingkat': 'Begadang tidak hanya membuat tubuh lelah. Kebiasaan tidur larut juga berkaitan dengan meningkatnya keluhan asam lambung, terutama pada orang yang sudah memiliki GERD.',
         'status': 'terbit',
         'bacaJuga': ['pertolongan-pertama-asam-lambung'],
-        'kontenMarkdown': 'Begadang tidak hanya membuat tubuh lelah. Kebiasaan tidur larut malam juga berkaitan erat dengan meningkatnya keluhan asam lambung, terutama pada individu yang sudah memiliki riwayat GERD.\n\nKenapa Begadang Memperburuk Asam Lambung:\n- Produksi asam lambung tetap berjalan di malam hari, terutama jika perut kosong atau diisi camilan larut malam\n- Hormon stres (kortisol) meningkat saat kurang tidur, memicu kontraksi lambung yang lebih sensitif\n- Posisi tidur larut yang tidak teratur memudahkan refluks cairan lambung ke kerongkongan\n\nTips Menjaga Lambung bagi Pekerja Malam:\n- Jangan makan berat 2 jam sebelum tidur\n- Pilih camilan ramah lambung seperti pisang atau biskuit gandum\n- Gunakan bantal lebih tinggi (15-20 cm) saat tidur\n- Cukupi kebutuhan tidur di siang/pagi hari',
+        'kontenMarkdown': 'Begadang tidak hanya membuat tubuh lelah keesokan harinya. Kebiasaan tidur larut dan kurang tidur juga berkaitan erat dengan meningkatnya keluhan asam lambung, terutama pada orang yang sudah memiliki GERD.\n\nMengapa Begadang Memicu Asam Lambung:\n- 1. Kurang tidur meningkatkan paparan asam: Dalam penelitian, peserta yang hanya tidur 4 jam selama 2 malam mengalami peningkatan parameter refluks dibanding yang tidur 7-8 jam\n- 2. Begadang sering diikuti makan larut malam: Jika langsung berbaring atau tidur tidak lama setelah makan, isi lambung lebih mudah naik ke kerongkongan (beri jeda 2-3 jam sebelum tidur)\n- 3. Pembersihan asam di kerongkongan berkurang saat pola tidur terganggu\n\nKapan Perlu ke Dokter:\n- Keluhan asam lambung muncul berulang atau mengganggu tidur\n- Sulit menelan atau muntah\n- Berat badan turun tanpa sebab yang jelas\n- Disertai nyeri dada',
       },
       {
         'id': 'makanan-aman-untuk-maag',
@@ -561,7 +604,7 @@ class BeritaService {
         'ringkasanSingkat': 'Sakit maag umumnya dipicu pola makan tidak teratur, stres, infeksi bakteri H. pylori, atau efek samping obat. Pilihan makanan yang tepat sangat membantu proses pemulihan.',
         'status': 'terbit',
         'bacaJuga': ['pola-makan-baik-asam-lambung'],
-        'kontenMarkdown': 'Sakit maag umumnya dipicu pola makan tidak teratur, stres, infeksi bakteri H. pylori, atau efek samping obat. Pilihan makanan yang tepat sangat membantu proses pemulihan dinding lambung.\n\nMakanan yang Aman dan Dianjurkan:\n- Karbohidrat mudah cerna: nasi tim, bubur, kentang rebus, oatmeal\n- Sayuran rendah serat kasar: labu siam, wortel, bayam\n- Buah non-asam: pisang, melon, pepaya\n- Protein rendah lemak: dada ayam tanpa kulit, tahu, tempe, ikan kukus\n\nMakanan yang Harus Dihindari:\n- Makanan pedas dan asam (cabai, cuka, jeruk, tomat berlebih)\n- Makanan berlemak tinggi dan santan kental\n- Minuman berkafein, bersoda, dan beralkohol\n- Makanan penghasil gas (kol, sawi, minuman bersoda)',
+        'kontenMarkdown': 'Sakit maag (dispepsia) umumnya dipicu pola makan tidak teratur, stres, infeksi bakteri H. pylori, atau efek samping obat-obatan tertentu. Pilihan makanan yang tepat sangat membantu proses pemulihan dinding lambung.\n\nMakanan yang Aman dan Dianjurkan:\n- Karbohidrat kompleks berserat halus: beras merah, gandum utuh, oatmeal, kentang, dan ubi\n- Sayuran tinggi antioksidan: bayam, brokoli, labu kuning, dan wortel\n- Protein rendah lemak: daging ayam tanpa kulit, ikan, tahu, tempe, dan telur rebus\n- Buah non-sitrus: pisang, pepaya, melon, dan apel\n\nMakanan yang Harus Dihindari:\n- Makanan pedas dan asam (cabai, cuka, jeruk, lemon, tomat berlebih)\n- Makanan berlemak tinggi, gorengan, dan santan kental\n- Minuman berkafein, bersoda, dan beralkohol\n- Kebiasaan makan terlalu banyak sekaligus atau langsung berbaring setelah makan',
       },
       {
         'id': 'pertolongan-pertama-asam-lambung',
@@ -576,7 +619,7 @@ class BeritaService {
         'ringkasanSingkat': 'Asam lambung naik sering muncul saat melewatkan waktu makan, stres, atau setelah makanan pemicu. Ada 7 langkah pertolongan pertama yang bisa dilakukan.',
         'status': 'terbit',
         'bacaJuga': ['kenapa-genz-sakit-lambung'],
-        'kontenMarkdown': 'Asam lambung naik sering muncul mendadak saat melewatkan waktu makan, stres tinggi, atau setelah mengonsumsi makanan pemicu. Ada 7 langkah pertolongan pertama yang bisa dilakukan mandiri:\n\n7 Langkah Pertolongan Pertama:\n- 1. Longgarkan pakaian, terutama di bagian pinggang dan perut\n- 2. Duduk tegak, jangan langsung berbaring\n- 3. Minum air hangat sedikit demi sedikit\n- 4. Lakukan teknik pernapasan lambat (tarik napas dalam, hembuskan perlahan)\n- 5. Konsumsi antasida bila tersedia sesuai petunjuk kemasan\n- 6. Hindari rokok dan kopi seketika\n- 7. Tinggikan kepala jika harus berbaring\n\nJika keluhan disertai sesak napas berat, muntah darah, atau nyeri dada tembus ke punggung, segera cari pertolongan medis.',
+        'kontenMarkdown': 'Asam lambung naik sering muncul mendadak saat melewatkan waktu makan, stres tinggi, atau setelah mengonsumsi makanan pemicu; kondisi ini dikenal sebagai GERD. Berikut 7 langkah pertolongan pertama yang dapat dilakukan:\n\n7 Langkah Pertolongan Pertama:\n- 1. Melonggarkan pakaian yang terlalu ketat di bagian pinggang dan perut\n- 2. Menegakkan posisi duduk agar mengurangi tekanan pada katup lambung-kerongkongan\n- 3. Meninggikan posisi kepala saat berbaring/tidur (membentuk sudut 30-45 derajat)\n- 4. Mengonsumsi minuman yang mengandung jahe hangat untuk membantu meredakan iritasi dan mual\n- 5. Mengunyah permen karet untuk merangsang air liur yang membantu menetralkan asam\n- 6. Mengonsumsi satu sendok teh madu untuk membantu melindungi lapisan kerongkongan\n- 7. Tidur dengan posisi miring ke kiri guna mengurangi tekanan pada lambung\n\nLangkah ini membantu meringankan gejala, tetapi bila keluhan sering berulang atau memberat, segera konsultasi ke tenaga medis.',
       },
       {
         'id': 'beda-maag-dan-gerd',
@@ -598,7 +641,7 @@ class BeritaService {
         'judul': 'Sering Dianggap Mirip, Ini Bedanya Sakit Jantung dan Asam Lambung',
         'judulLower': 'sering dianggap mirip, ini bedanya sakit jantung dan asam lambung',
         'kategori': 'Kesehatan Umum',
-        'tanggal': Timestamp.fromDate(DateTime(2026, 9, 20)),
+        'tanggal': Timestamp.fromDate(DateTime(2026, 9, 8)),
         'gambarUrl': '',
         'gambarAsset': 'assets/images/berita/berita_8.png',
         'sumberNama': 'ANTARA News',
