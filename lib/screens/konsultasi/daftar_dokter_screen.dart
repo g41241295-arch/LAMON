@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../constants/app_colors.dart';
@@ -28,7 +27,6 @@ class _DaftarDokterScreenState extends State<DaftarDokterScreen> {
 
   int _selectedTabIndex = 0; // 0: Pilih Dokter, 1: Rekomendasi
   String _searchQuery = '';
-  bool _isSeeding = false;
   Timer? _periodicTimer;
 
   @override
@@ -53,30 +51,6 @@ class _DaftarDokterScreenState extends State<DaftarDokterScreen> {
     _periodicTimer?.cancel();
     _searchController.dispose();
     super.dispose();
-  }
-
-  Future<void> _runSeed() async {
-    setState(() => _isSeeding = true);
-    try {
-      await _doctorService.seedDoctors();
-      if (mounted) {
-        showConsultationSnackBar(
-          context,
-          message: 'Data dokter berhasil di-seed!',
-          isSuccess: true,
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        showConsultationSnackBar(
-          context,
-          message: 'Seed gagal: $e',
-          isError: true,
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _isSeeding = false);
-    }
   }
 
   Future<void> _handleChatTap(DoctorModel doctor) async {
@@ -119,38 +93,10 @@ class _DaftarDokterScreenState extends State<DaftarDokterScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final rightAction = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        RoundHeaderAction(
-          icon: Icons.history_rounded,
-          tooltip: 'Riwayat Konsultasi',
-          onTap: () => Navigator.pushNamed(context, '/konsultasi/riwayat'),
-        ),
-        if (kDebugMode) ...[
-          const SizedBox(width: 8),
-          _isSeeding
-              ? const SizedBox(
-                  width: 44,
-                  height: 44,
-                  child: Center(
-                    child: SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: ConsultationTheme.primary,
-                      ),
-                    ),
-                  ),
-                )
-              : RoundHeaderAction(
-                  icon: Icons.cloud_upload_outlined,
-                  tooltip: 'Seed data dokter',
-                  onTap: _runSeed,
-                ),
-        ],
-      ],
+    final rightAction = RoundHeaderAction(
+      icon: Icons.history_rounded,
+      tooltip: 'Riwayat Konsultasi',
+      onTap: () => Navigator.pushNamed(context, '/konsultasi/riwayat'),
     );
 
     return AppScaffold(

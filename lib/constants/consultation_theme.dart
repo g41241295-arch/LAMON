@@ -159,7 +159,7 @@ class ConsultationHeader extends StatelessWidget implements PreferredSizeWidget 
 
     return Container(
       color: Colors.transparent,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
       child: SafeArea(
         bottom: false,
         child: Row(
